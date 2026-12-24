@@ -3,6 +3,8 @@ const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 const MAX_BYTES = 10 * 1024 * 1024
 const MAX_FILES = 10
 
+const { user } = useUserSession()
+
 const props = defineProps<{ expenseId?: string }>()
 
 interface SavedReceipt {
@@ -126,7 +128,16 @@ defineExpose({ upload })
 </script>
 
 <template>
-  <div class="space-y-3">
+  <p
+    v-if="user?.demoExpiresAt"
+    class="text-sm text-muted"
+  >
+    You can attach receipt photos here once you sign in with your own account.
+  </p>
+  <div
+    v-else
+    class="space-y-3"
+  >
     <div
       class="border border-dashed border-accented rounded-lg p-4 text-center cursor-pointer hover:bg-elevated/50 transition-colors"
       @click="input?.click()"

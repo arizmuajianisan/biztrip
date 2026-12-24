@@ -114,6 +114,12 @@ Google sign-in only admits people who already have an account, unless
 `NUXT_OPEN_SIGNUP=true`. An existing account is linked by email only for Gmail
 and Google Workspace addresses, the ones Google can vouch for.
 
+## Demo
+
+Where sign-up is open, the sign-in page offers a demo: a private temporary
+account with a sample trip. It stops working after 24 hours and is removed the next time
+someone starts one. Receipt uploads are off in demos.
+
 ## Public copy
 
 A company's copy and a public one run the same code as two Workers, each with its

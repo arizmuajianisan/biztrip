@@ -13,7 +13,8 @@ const confirmed = computed(() => confirmation.value.trim().toLowerCase() === use
 
 const signInMethods = computed(() => [
   account.value?.google && 'Google',
-  account.value?.password && 'Email and password'
+  account.value?.password && 'Email and password',
+  user.value?.demoExpiresAt && 'Demo'
 ].filter(Boolean).join(', '))
 
 watch(deleteOpen, () => {
@@ -51,7 +52,7 @@ async function deleteAccount() {
           </dt>
           <dd>{{ user?.displayName }}</dd>
         </div>
-        <div>
+        <div v-if="!user?.demoExpiresAt">
           <dt class="text-muted">
             Email
           </dt>

@@ -82,6 +82,26 @@ const userMenu = computed(() => [[
       </div>
     </header>
 
+    <div
+      v-if="user?.demoExpiresAt"
+      class="no-print border-b border-default bg-elevated/60"
+    >
+      <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm inset-x-safe">
+        <p>
+          This is a demo. Change anything you like; it is deleted within a day.
+        </p>
+        <UButton
+          to="/api/auth/google"
+          external
+          label="Sign up with Google"
+          icon="i-simple-icons-google"
+          color="neutral"
+          variant="outline"
+          size="xs"
+        />
+      </div>
+    </div>
+
     <div class="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8 pb-safe inset-x-safe">
       <slot />
     </div>

@@ -24,6 +24,8 @@ export const users = pgTable('users', {
   isActive: boolean('is_active').notNull().default(true),
   // Bumped on password reset and deactivation, which signs out every device.
   sessionVersion: integer('session_version').notNull().default(0),
+  // Set only on temporary demo accounts, which stop working and are removed after it.
+  demoExpiresAt: timestamp('demo_expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 })
 
