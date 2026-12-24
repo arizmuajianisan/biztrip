@@ -23,9 +23,6 @@ export default defineNuxtConfig({
         clientId: '',
         clientSecret: ''
       }
-    },
-    public: {
-      homeCurrency: 'JPY'
     }
   },
 

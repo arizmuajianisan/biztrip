@@ -22,12 +22,13 @@ const expense = (over: Partial<ReportExpense & { category: ExpenseCategory }> = 
 
 describe('buildReport', () => {
   it('returns the seven reimbursable categories in canonical order', () => {
-    const r = buildReport({ budgets: [], expenses: [], advanceHome: 0 })
+    const r = buildReport({ homeCurrency: 'JPY', budgets: [], expenses: [], advanceHome: 0 })
     expect(r.reimbursable.map(c => c.category)).toEqual([...REIMBURSABLE_CATEGORIES])
   })
 
   it('separates per diem from the reimbursable sections', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [{ category: 'per_diem', amount: 60000 }],
       expenses: [expense({ category: 'per_diem', id: 'p1', amountHome: 3000 })],
       advanceHome: 0
@@ -40,6 +41,7 @@ describe('buildReport', () => {
 
   it('itemizes expenses under their category and agrees with the summary', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [{ category: 'hotel', amount: 90000 }],
       expenses: [expense(), expense({ id: 'e2', amountHome: 10000 })],
       advanceHome: 200000
@@ -58,6 +60,7 @@ describe('buildReport', () => {
    */
   it('breaks same-date ties by the order the expenses were logged', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [],
       expenses: [
         expense({ id: 'return', category: 'train', spentAt: '2026-08-28', createdAt: '2026-09-01T04:29:55Z' }),
@@ -76,6 +79,7 @@ describe('buildReport', () => {
    */
   it('honours the manual position ahead of the log time', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [],
       expenses: [
         expense({ id: 'kikuna-to-hotel', category: 'train', spentAt: '2026-08-28', sortIndex: 7, createdAt: '2026-09-01T04:29:55Z' }),
@@ -95,8 +99,8 @@ describe('buildReport', () => {
       expense({ id: 'b', category: 'train', spentAt: '2026-08-26', createdAt: '2026-09-01T04:27:15Z' }),
       expense({ id: 'c', category: 'train', spentAt: '2026-08-25', createdAt: '2026-09-01T04:25:14Z' })
     ]
-    const forward = buildReport({ budgets: [], expenses: rows, advanceHome: 0 })
-    const reversed = buildReport({ budgets: [], expenses: [...rows].reverse(), advanceHome: 0 })
+    const forward = buildReport({ homeCurrency: 'JPY', budgets: [], expenses: rows, advanceHome: 0 })
+    const reversed = buildReport({ homeCurrency: 'JPY', budgets: [], expenses: [...rows].reverse(), advanceHome: 0 })
     const ids = (r: typeof forward) =>
       r.reimbursable.find(c => c.category === 'train')!.expenses.map(e => e.id)
     expect(ids(forward)).toEqual(['c', 'a', 'b'])
@@ -105,6 +109,7 @@ describe('buildReport', () => {
 
   it('sorts expenses within a category by date', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [],
       expenses: [
         expense({ id: 'late', spentAt: '2026-08-25' }),
@@ -118,6 +123,7 @@ describe('buildReport', () => {
 
   it('never lets per diem spending drive the return calculation', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [{ category: 'per_diem', amount: 60000 }, { category: 'hotel', amount: 90000 }],
       expenses: [
         expense({ id: 'h', category: 'hotel', amountHome: 50000 }),
@@ -132,6 +138,7 @@ describe('buildReport', () => {
 
   it('carries the additional emergency payment through to the report', () => {
     const r = buildReport({
+      homeCurrency: 'JPY',
       budgets: [{ category: 'per_diem', amount: 30000 }, { category: 'hotel', amount: 50000 }],
       expenses: [expense({ id: 'h', category: 'hotel', amountHome: 42285 })],
       advanceHome: 90000,

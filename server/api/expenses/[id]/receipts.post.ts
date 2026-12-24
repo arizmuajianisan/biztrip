@@ -1,6 +1,6 @@
 import { count, eq } from 'drizzle-orm'
 import { schema, useDb } from '../../../utils/db'
-import { assertTripOpen, requireExpense } from '../../../utils/guard'
+import { assertTripOpen, requireExpense, requireUser } from '../../../utils/guard'
 import { assertStorageQuota } from '../../../utils/quota'
 import {
   ALLOWED_DISPLAY_TYPES,
@@ -14,6 +14,10 @@ import {
 export default defineEventHandler(async (event) => {
   const expenseId = getRouterParam(event, 'id')!
   const { expense, trip } = await requireExpense(event, expenseId)
+  // Anyone can start a demo, so uploads there would be anonymous file hosting.
+  if ((await requireUser(event)).demoExpiresAt) {
+    throw createError({ statusCode: 403, statusMessage: 'Receipts cannot be uploaded in the demo' })
+  }
   assertTripOpen(trip)
 
   const allParts = (await readMultipartFormData(event) ?? []).filter(p => p.filename && p.data?.length)

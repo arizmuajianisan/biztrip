@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm'
+import { asc, isNull } from 'drizzle-orm'
 import { schema, useDb } from '../../utils/db'
 import { requireRole } from '../../utils/guard'
 
@@ -14,5 +14,5 @@ export default defineEventHandler(async (event) => {
     role: schema.users.role,
     isActive: schema.users.isActive,
     createdAt: schema.users.createdAt
-  }).from(schema.users).orderBy(asc(schema.users.email))
+  }).from(schema.users).where(isNull(schema.users.demoExpiresAt)).orderBy(asc(schema.users.email))
 })

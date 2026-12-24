@@ -30,6 +30,23 @@ const GOOGLE_ERRORS: Record<GoogleRefusal | 'google_cancelled' | 'google_failed'
 }
 const error = ref<string | null>(GOOGLE_ERRORS[route.query.error as keyof typeof GOOGLE_ERRORS] ?? null)
 
+const startingDemo = ref(false)
+
+async function startDemo() {
+  error.value = null
+  startingDemo.value = true
+  try {
+    const { tripId } = await $fetch('/api/auth/demo', { method: 'POST' })
+    await refreshSession()
+    await navigateTo(`/trips/${tripId}`)
+  } catch (e) {
+    error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage
+      ?? 'Could not start the demo. Try again.'
+  } finally {
+    startingDemo.value = false
+  }
+}
+
 const { data: options } = await useFetch('/api/auth/options')
 const { fetch: refreshSession } = useUserSession()
 
@@ -68,6 +85,22 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       :description="error"
       class="mb-4"
     />
+
+    <div
+      v-if="options?.signup"
+      class="space-y-2 mb-4"
+    >
+      <UButton
+        label="Try the demo"
+        icon="i-lucide-play"
+        block
+        :loading="startingDemo"
+        @click="startDemo"
+      />
+      <p class="text-sm text-muted">
+        Opens a sample trip. No sign-up needed.
+      </p>
+    </div>
 
     <div
       v-if="options?.google"
@@ -125,6 +158,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       <UButton
         type="submit"
         label="Sign in"
+        :color="options?.signup ? 'neutral' : 'primary'"
+        :variant="options?.signup ? 'subtle' : 'solid'"
         block
         :loading="loading"
       />

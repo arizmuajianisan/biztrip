@@ -1,5 +1,5 @@
 import { EXPENSE_CATEGORIES, PER_DIEM, isReimbursable, type ExpenseCategory } from './categories'
-import { HOME_CURRENCY, roundMoney } from './money'
+import { roundMoney } from './money'
 
 export interface BudgetInput { category: ExpenseCategory, amount: number }
 export interface ExpenseInput { category: ExpenseCategory, amountHome: number }
@@ -34,47 +34,48 @@ export interface TripSummary {
   overBudgetBy: number
 }
 
-const yen = (value: number) => roundMoney(value, HOME_CURRENCY)
-
 /**
  * The single source of truth for every money figure the app shows.
  *
- * All inputs and outputs are in the home currency (JPY). Per Diem is tracked
+ * All inputs and outputs are in the trip's home currency. Per Diem is tracked
  * alongside the reimbursable categories but deliberately excluded from
  * `reimbursableActual`, and therefore from `returnToCompany` — it is the
  * employee's own money.
  */
 export function computeSummary(input: {
+  homeCurrency: string
   budgets: BudgetInput[]
   expenses: ExpenseInput[]
-  /** The main cash advance, in JPY. */
+  /** The main cash advance, in the home currency. */
   advanceHome: number
-  /** Optional emergency top-up handed over on top of it, in JPY. */
+  /** Optional emergency top-up handed over on top of it, in the home currency. */
   additionalAdvanceHome?: number
 }): TripSummary {
+  const round = (value: number) => roundMoney(value, input.homeCurrency)
+
   const allowanceOf = (category: ExpenseCategory) =>
-    yen(input.budgets.filter(b => b.category === category).reduce((sum, b) => sum + b.amount, 0))
+    round(input.budgets.filter(b => b.category === category).reduce((sum, b) => sum + b.amount, 0))
 
   const actualOf = (category: ExpenseCategory) =>
-    yen(input.expenses.filter(e => e.category === category).reduce((sum, e) => sum + e.amountHome, 0))
+    round(input.expenses.filter(e => e.category === category).reduce((sum, e) => sum + e.amountHome, 0))
 
   const perCategory: CategorySummary[] = EXPENSE_CATEGORIES.map((category) => {
     const allowance = allowanceOf(category)
     const actual = actualOf(category)
-    const remaining = yen(allowance - actual)
+    const remaining = round(allowance - actual)
     return { category, allowance, actual, remaining, overBy: remaining < 0 ? -remaining : 0 }
   })
 
   const reimbursable = perCategory.filter(r => isReimbursable(r.category))
-  const reimbursableAllowance = yen(reimbursable.reduce((s, r) => s + r.allowance, 0))
-  const reimbursableActual = yen(reimbursable.reduce((s, r) => s + r.actual, 0))
-  const budgetRemaining = yen(reimbursableAllowance - reimbursableActual)
+  const reimbursableAllowance = round(reimbursable.reduce((s, r) => s + r.allowance, 0))
+  const reimbursableActual = round(reimbursable.reduce((s, r) => s + r.actual, 0))
+  const budgetRemaining = round(reimbursableAllowance - reimbursableActual)
 
   const perDiem = perCategory.find(r => r.category === PER_DIEM)!
 
-  const advanceBase = yen(input.advanceHome)
-  const advanceAdditional = yen(input.additionalAdvanceHome ?? 0)
-  const advanceHome = yen(advanceBase + advanceAdditional)
+  const advanceBase = round(input.advanceHome)
+  const advanceAdditional = round(input.additionalAdvanceHome ?? 0)
+  const advanceHome = round(advanceBase + advanceAdditional)
 
   /*
    * The advance is one lump of cash that funds both the reimbursable spending
@@ -84,7 +85,7 @@ export function computeSummary(input: {
    * the report contradicts its own "kept by the employee" line.
    */
   const perDiemKept = perDiem.allowance
-  const returnToCompany = yen(advanceHome - reimbursableActual - perDiemKept)
+  const returnToCompany = round(advanceHome - reimbursableActual - perDiemKept)
 
   return {
     perCategory,

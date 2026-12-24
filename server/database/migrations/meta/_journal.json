@@ -43,6 +43,20 @@
       "when": 1798154223586,
       "tag": "0005_google_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798155417437,
+      "tag": "0006_fx_rate_precision",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798155520289,
+      "tag": "0007_demo_accounts",
+      "breakpoints": true
     }
   ]
 }

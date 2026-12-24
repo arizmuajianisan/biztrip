@@ -3,7 +3,7 @@ import { CATEGORY_ICONS, CATEGORY_LABELS, PER_DIEM } from '#shared/domain/catego
 import { formatMoney } from '#shared/domain/money'
 import type { CategorySummary, TripSummary } from '#shared/domain/summary'
 
-const props = defineProps<{ summary: TripSummary }>()
+const props = defineProps<{ summary: TripSummary, homeCurrency: string }>()
 
 const reimbursable = computed(() => props.summary.perCategory.filter(r => r.category !== PER_DIEM))
 const perDiem = computed(() => props.summary.perCategory.find(r => r.category === PER_DIEM)!)
@@ -36,12 +36,12 @@ function percent(row: CategorySummary) {
             {{ CATEGORY_LABELS[row.category] }}
           </span>
           <span class="figure text-muted text-xs block sm:inline whitespace-nowrap">
-            {{ formatMoney(row.actual, 'JPY') }} / {{ formatMoney(row.allowance, 'JPY') }}
+            {{ formatMoney(row.actual, homeCurrency) }} / {{ formatMoney(row.allowance, homeCurrency) }}
           </span>
         </div>
         <UBadge
           v-if="row.overBy > 0"
-          :label="`+${formatMoney(row.overBy, 'JPY')}`"
+          :label="`+${formatMoney(row.overBy, homeCurrency)}`"
           color="error"
           variant="subtle"
           size="sm"
@@ -67,7 +67,7 @@ function percent(row: CategorySummary) {
           <div class="sm:flex sm:items-center sm:gap-2">
             <span class="sm:flex-1">{{ CATEGORY_LABELS[PER_DIEM] }}</span>
             <span class="figure text-muted text-xs block sm:inline whitespace-nowrap">
-              {{ formatMoney(perDiem.actual, 'JPY') }} / {{ formatMoney(perDiem.allowance, 'JPY') }}
+              {{ formatMoney(perDiem.actual, homeCurrency) }} / {{ formatMoney(perDiem.allowance, homeCurrency) }}
             </span>
           </div>
           <span class="text-xs text-muted block">Personal — excluded from the return calculation</span>

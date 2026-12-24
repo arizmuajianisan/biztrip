@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from 'drizzle-orm'
+import { desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { can } from '../../../shared/domain/rbac'
 import { computeSummary } from '../../../shared/domain/summary'
@@ -20,7 +20,8 @@ export default defineEventHandler(async (event) => {
     .select({ trip: schema.trips, ownerName: schema.users.displayName, ownerEmail: schema.users.email })
     .from(schema.trips)
     .innerJoin(schema.users, eq(schema.users.id, schema.trips.userId))
-    .where(ownerFilter ? eq(schema.trips.userId, ownerFilter) : undefined)
+    // Visitors' demo trips would only be noise in the all-users view.
+    .where(ownerFilter ? eq(schema.trips.userId, ownerFilter) : isNull(schema.users.demoExpiresAt))
     .orderBy(desc(schema.trips.startDate), desc(schema.trips.createdAt))
 
   if (!rows.length) return []
@@ -33,6 +34,7 @@ export default defineEventHandler(async (event) => {
 
   return rows.map(({ trip, ownerName, ownerEmail }) => {
     const summary = computeSummary({
+      homeCurrency: trip.homeCurrency,
       budgets: budgets.filter(b => b.tripId === trip.id),
       expenses: expenses.filter(e => e.tripId === trip.id),
       advanceHome: trip.temporaryPaymentAmountHome,

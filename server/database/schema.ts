@@ -9,7 +9,9 @@ export const tripStatusEnum = pgEnum('trip_status', ['active', 'closed'])
 export const rateSourceEnum = pgEnum('rate_source', ['api', 'manual'])
 
 const money = (name: string) => numeric(name, { precision: 18, scale: 4, mode: 'number' })
-const fxRate = (name: string) => numeric(name, { precision: 18, scale: 8, mode: 'number' })
+// Twelve decimals: one rupiah is about 0.000054 US dollars, and eight would drop
+// digits that matter once multiplied by millions.
+const fxRate = (name: string) => numeric(name, { precision: 24, scale: 12, mode: 'number' })
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -22,6 +24,8 @@ export const users = pgTable('users', {
   isActive: boolean('is_active').notNull().default(true),
   // Bumped on password reset and deactivation, which signs out every device.
   sessionVersion: integer('session_version').notNull().default(0),
+  // Set only on temporary demo accounts, which stop working and are removed after it.
+  demoExpiresAt: timestamp('demo_expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 })
 

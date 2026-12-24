@@ -6,6 +6,8 @@ declare module '#auth-utils' {
     email: string
     displayName: string
     role: Role
+    /** ISO time a demo account disappears; null for real accounts. */
+    demoExpiresAt: string | null
   }
 
   interface SecureSessionData {

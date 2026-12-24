@@ -14,7 +14,9 @@ amounts, and receipt photos never taken.
 
 ## How the money works
 
-Everything authoritative is in **JPY** (the company is Japanese).
+Everything authoritative is in the trip's **budget currency**: JPY by default,
+chosen when the trip is created and fixed from then on, because every stored
+figure is converted into it.
 
 - Company budget is allocated per category. Seven categories are reimbursable:
   Air Ticket, Taxi & Bus, Hotel Bill, Train Fee, Travel Procedure Expense,
@@ -111,6 +113,12 @@ stays hidden until both are set.
 Google sign-in only admits people who already have an account, unless
 `NUXT_OPEN_SIGNUP=true`. An existing account is linked by email only for Gmail
 and Google Workspace addresses, the ones Google can vouch for.
+
+## Demo
+
+Where sign-up is open, the sign-in page offers a demo: a private temporary
+account with a sample trip. It stops working after 24 hours and is removed the next time
+someone starts one. Receipt uploads are off in demos.
 
 ## Public copy
 

@@ -13,6 +13,7 @@ interface ExistingExpense {
 
 const props = defineProps<{
   tripId: string
+  homeCurrency: string
   currencies: string[]
   defaultCurrency: string
   startDate: string
@@ -69,14 +70,14 @@ watchEffect(async () => {
   if (!open.value) return
   const from = currency.value
   const on = spentAt.value
-  if (from === 'JPY') {
+  if (from === props.homeCurrency) {
     rate.value = 1
     rateUnavailable.value = false
     return
   }
   rateLoading.value = true
   try {
-    const result = await $fetch('/api/fx/rate', { query: { from, to: 'JPY', date: on } })
+    const result = await $fetch('/api/fx/rate', { query: { from, to: props.homeCurrency, date: on } })
     rate.value = result.rate
     rateUnavailable.value = false
   } catch {
@@ -89,7 +90,7 @@ watchEffect(async () => {
 
 const effectiveRate = computed(() => rate.value ?? manualRate.value ?? null)
 const homeEquivalent = computed(() =>
-  effectiveRate.value === null ? null : toHome(amount.value, effectiveRate.value))
+  effectiveRate.value === null ? null : toHome(amount.value, effectiveRate.value, props.homeCurrency))
 
 const outsideTripDates = computed(() => spentAt.value < props.startDate || spentAt.value > props.endDate)
 
@@ -180,6 +181,7 @@ async function save() {
             <UInputNumber
               v-model="amount"
               :min="0"
+              :step-snapping="false"
               class="w-full"
             />
           </UFormField>
@@ -220,12 +222,14 @@ async function save() {
             v-if="rateUnavailable"
             label="Exchange rate"
             class="col-span-2"
-            :help="`JPY per 1 ${currency} — no published rate for this currency or date`"
+            :help="`${homeCurrency} per 1 ${currency} — no published rate for this currency or date`"
           >
             <UInputNumber
               v-model="manualRate"
               :min="0"
               :step="0.0001"
+              :step-snapping="false"
+              :format-options="{ maximumFractionDigits: 12 }"
               class="w-full"
             />
           </UFormField>
@@ -245,13 +249,13 @@ async function save() {
         <p class="text-sm text-muted">
           <span v-if="rateLoading">Fetching rate…</span>
           <span v-else-if="homeEquivalent !== null">
-            ≈ {{ formatMoney(homeEquivalent, 'JPY') }}
-            <span v-if="currency !== 'JPY'">at {{ effectiveRate }} JPY per {{ currency }}</span>
+            ≈ {{ formatMoney(homeEquivalent, homeCurrency) }}
+            <span v-if="currency !== homeCurrency">at {{ effectiveRate }} {{ homeCurrency }} per {{ currency }}</span>
           </span>
           <span
             v-else
             class="text-warning"
-          >Enter an exchange rate to see the JPY equivalent.</span>
+          >Enter an exchange rate to see the {{ homeCurrency }} equivalent.</span>
         </p>
 
         <div>

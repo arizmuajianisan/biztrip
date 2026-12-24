@@ -14,6 +14,8 @@ export const budgetInputSchema = z.object({
 export const tripCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   destinationCountry: z.string().regex(/^[A-Z]{2}$/),
+  /** Fixed for the life of the trip: every stored figure is converted into it. */
+  homeCurrency: currency,
   defaultCurrency: currency,
   settlementCurrency: currency,
   startDate: isoDate,
@@ -61,20 +63,24 @@ export const tripUpdateSchema = z.object({
 })
 
 /**
- * Freezes the JPY rate for a cash payment handed to the employee. Both the main
+ * Freezes the home-currency rate for a cash payment handed to the employee. Both the main
  * advance and the emergency top-up go through this, so they are valued the same
  * way and on the same date.
  */
 export async function freezePayment(
   payment: { amount: number, currency: string, fxRate?: number },
-  on: string
+  on: string,
+  homeCurrency: string
 ): Promise<{ amount: number, currency: string, rate: number, amountHome: number }> {
   let rate = payment.fxRate
-  if (payment.currency === 'JPY') {
+  if (payment.currency === homeCurrency) {
+    rate = 1
+  } else if (rate === undefined && payment.amount === 0) {
+    // Nothing to convert, so a currency without a published rate is no obstacle.
     rate = 1
   } else if (rate === undefined) {
     try {
-      rate = (await fetchRate(payment.currency, 'JPY', on)).rate
+      rate = (await fetchRate(payment.currency, homeCurrency, on)).rate
     } catch {
       throw createError({ statusCode: 422, statusMessage: 'RATE_UNAVAILABLE' })
     }
@@ -83,11 +89,16 @@ export async function freezePayment(
     amount: payment.amount,
     currency: payment.currency,
     rate,
-    amountHome: toHome(payment.amount, rate)
+    amountHome: toHome(payment.amount, rate, homeCurrency)
   }
 }
 
-/** JPY + destination + settlement are always available, in a stable order. */
-export function normalizeCurrencies(input: string[], defaultCurrency: string, settlementCurrency: string): string[] {
-  return [...new Set(['JPY', defaultCurrency, settlementCurrency, ...input])]
+/** Home + destination + settlement are always available, in a stable order. */
+export function normalizeCurrencies(
+  input: string[],
+  homeCurrency: string,
+  defaultCurrency: string,
+  settlementCurrency: string
+): string[] {
+  return [...new Set([homeCurrency, defaultCurrency, settlementCurrency, ...input])]
 }

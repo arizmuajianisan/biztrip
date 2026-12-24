@@ -30,6 +30,7 @@ useSeoMeta({ title: 'Privacy' })
         Your name and email address, and the trips, budgets, expenses, notes and receipts you add.
         If you sign in with Google, BizTrip also stores your Google account ID so it can recognise you next time.
         It does not get your Google password, and it cannot read your Gmail, Drive or contacts.
+        The demo needs none of your details, stops working after 24 hours, and is then removed.
       </p>
     </section>
 

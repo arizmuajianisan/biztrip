@@ -14,7 +14,7 @@ interface ExpenseRow {
   receiptCount: number
 }
 
-const props = defineProps<{ expenses: ExpenseRow[], readonly?: boolean }>()
+const props = defineProps<{ expenses: ExpenseRow[], homeCurrency: string, readonly?: boolean }>()
 
 const emit = defineEmits<{ edit: [ExpenseRow], deleted: [], reordered: [] }>()
 
@@ -140,10 +140,10 @@ function formatDate(value: string) {
             {{ formatMoney(expense.amount, expense.currency) }}
           </p>
           <p
-            v-if="expense.currency !== 'JPY'"
+            v-if="expense.currency !== homeCurrency"
             class="text-xs text-muted figure whitespace-nowrap"
           >
-            {{ formatMoney(expense.amountHome, 'JPY') }}
+            {{ formatMoney(expense.amountHome, homeCurrency) }}
           </p>
         </div>
 

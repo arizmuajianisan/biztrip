@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   let rate = expense.fxRateToHome
   let source = expense.rateSource
   if (rateInputsChanged) {
-    const resolved = await resolveRate(currency, spentAt, input.fxRate)
+    const resolved = await resolveRate(currency, trip.homeCurrency, spentAt, input.fxRate)
     rate = resolved.rate
     source = resolved.source
   }
@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
     amount,
     currency,
     fxRateToHome: rate,
-    amountHome: toHome(amount, rate),
+    amountHome: toHome(amount, rate, trip.homeCurrency),
     rateSource: source,
     spentAt,
     note: input.note === undefined ? expense.note : (input.note || null)

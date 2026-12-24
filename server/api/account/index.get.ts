@@ -12,6 +12,6 @@ export default defineEventHandler(async (event) => {
   return {
     google: !!row?.googleId,
     password: !!row?.passwordHash,
-    canDelete: isSignupOpen(event) && user.role === 'user'
+    canDelete: isSignupOpen(event) && user.role === 'user' && !user.demoExpiresAt
   }
 })

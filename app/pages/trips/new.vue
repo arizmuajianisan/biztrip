@@ -1,24 +1,35 @@
 <script setup lang="ts">
 import { EXPENSE_CATEGORIES } from '#shared/domain/categories'
 import { COUNTRIES, SELECTABLE_CURRENCIES, currencyForCountry } from '#shared/domain/currencies'
-import { formatMoney, toHome } from '#shared/domain/money'
+import { DEFAULT_HOME_CURRENCY, formatMoney, toHome } from '#shared/domain/money'
 import type { BudgetInput } from '#shared/domain/summary'
 
 useSeoMeta({ title: 'New trip' })
 
 const today = new Date().toISOString().slice(0, 10)
 
+// Most people budget every trip in the same currency, so start from the last one.
+const { user } = useUserSession()
+const { data: previous } = await useFetch('/api/trips', {
+  query: { userId: user.value?.id },
+  transform: trips => trips.slice(0, 1).map(t => ({
+    homeCurrency: t.homeCurrency,
+    settlementCurrency: t.settlementCurrency
+  }))
+})
+
 const name = ref('')
+const homeCurrency = ref(previous.value?.[0]?.homeCurrency ?? DEFAULT_HOME_CURRENCY)
 const destinationCountry = ref('ID')
 const defaultCurrency = ref(currencyForCountry('ID')!)
-const settlementCurrency = ref('IDR')
+const settlementCurrency = ref(previous.value?.[0]?.settlementCurrency ?? 'IDR')
 const startDate = ref(today)
 const endDate = ref(today)
 const extraCurrencies = ref<string[]>([])
 const budgets = ref<BudgetInput[]>(EXPENSE_CATEGORIES.map(category => ({ category, amount: 0 })))
 
 const advanceAmount = ref(0)
-const advanceCurrency = ref('JPY')
+const advanceCurrency = ref(homeCurrency.value)
 const advanceManualRate = ref<number | undefined>(undefined)
 
 // Emergency cash handed over on top of the advance. Not a budget category:
@@ -33,25 +44,33 @@ watch(destinationCountry, (code) => {
   if (currency) defaultCurrency.value = currency
 })
 
-const enabledCurrencies = computed(() =>
-  [...new Set(['JPY', defaultCurrency.value, settlementCurrency.value, ...extraCurrencies.value])])
+// A budget in another currency usually means the advance and the settlement are
+// in it too; both can still be changed further down.
+watch(homeCurrency, (currency) => {
+  advanceCurrency.value = currency
+  settlementCurrency.value = currency
+})
 
-// Live JPY equivalent of the advance, using the trip's start date.
+const enabledCurrencies = computed(() =>
+  [...new Set([homeCurrency.value, defaultCurrency.value, settlementCurrency.value, ...extraCurrencies.value])])
+
+// Live home-currency equivalent of the advance, using the trip's start date.
 const advanceRate = ref<number | null>(1)
 const rateUnavailable = ref(false)
 const rateLoading = ref(false)
 
 watchEffect(async () => {
   const currency = advanceCurrency.value
+  const home = homeCurrency.value
   const on = startDate.value
-  if (currency === 'JPY') {
+  if (currency === home) {
     advanceRate.value = 1
     rateUnavailable.value = false
     return
   }
   rateLoading.value = true
   try {
-    const result = await $fetch('/api/fx/rate', { query: { from: currency, to: 'JPY', date: on } })
+    const result = await $fetch('/api/fx/rate', { query: { from: currency, to: home, date: on } })
     advanceRate.value = result.rate
     rateUnavailable.value = false
   } catch {
@@ -64,7 +83,7 @@ watchEffect(async () => {
 
 const effectiveAdvanceRate = computed(() => advanceRate.value ?? advanceManualRate.value ?? null)
 const advanceHome = computed(() =>
-  effectiveAdvanceRate.value === null ? null : toHome(advanceAmount.value, effectiveAdvanceRate.value))
+  effectiveAdvanceRate.value === null ? null : toHome(advanceAmount.value, effectiveAdvanceRate.value, homeCurrency.value))
 
 const countryItems = COUNTRIES.map(c => ({ label: `${c.name} (${c.currency})`, value: c.code }))
 const currencyItems = SELECTABLE_CURRENCIES
@@ -91,6 +110,7 @@ async function submit() {
       body: {
         name: name.value.trim(),
         destinationCountry: destinationCountry.value,
+        homeCurrency: homeCurrency.value,
         defaultCurrency: defaultCurrency.value,
         settlementCurrency: settlementCurrency.value,
         startDate: startDate.value,
@@ -229,14 +249,30 @@ async function submit() {
     <UCard>
       <template #header>
         <h2 class="font-medium">
-          Company budget (JPY)
+          Budget
         </h2>
         <p class="text-sm text-muted">
-          What finance allocated per category.
+          What you can spend per category.
         </p>
       </template>
 
-      <TripBudgetForm v-model="budgets" />
+      <div class="space-y-5">
+        <UFormField
+          label="Budget currency"
+          help="Every total and the report use this currency. It cannot be changed later."
+        >
+          <USelectMenu
+            v-model="homeCurrency"
+            :items="currencyItems"
+            class="w-full sm:w-60"
+          />
+        </UFormField>
+
+        <TripBudgetForm
+          v-model="budgets"
+          :home-currency="homeCurrency"
+        />
+      </div>
     </UCard>
 
     <UCard>
@@ -254,6 +290,7 @@ async function submit() {
           <UInputNumber
             v-model="advanceAmount"
             :min="0"
+            :step-snapping="false"
             class="w-full"
           />
         </UFormField>
@@ -269,13 +306,15 @@ async function submit() {
         <UFormField
           v-if="rateUnavailable"
           label="Exchange rate"
-          :help="`JPY per 1 ${advanceCurrency} — no published rate for this currency`"
+          :help="`${homeCurrency} per 1 ${advanceCurrency} — no published rate for this currency`"
           class="sm:col-span-2"
         >
           <UInputNumber
             v-model="advanceManualRate"
             :min="0"
             :step="0.0001"
+            :step-snapping="false"
+            :format-options="{ maximumFractionDigits: 12 }"
             class="w-full"
           />
         </UFormField>
@@ -288,6 +327,7 @@ async function submit() {
           <UInputNumber
             v-model="additionalAmount"
             :min="0"
+            :step-snapping="false"
             class="w-full"
           />
         </UFormField>
@@ -295,15 +335,15 @@ async function submit() {
         <div class="sm:col-span-2 text-sm text-muted">
           <span v-if="rateLoading">Fetching rate…</span>
           <span v-else-if="advanceHome !== null">
-            ≈ {{ formatMoney(advanceHome, 'JPY') }}
-            <span v-if="advanceCurrency !== 'JPY'">
-              at {{ effectiveAdvanceRate }} JPY per {{ advanceCurrency }}
+            ≈ {{ formatMoney(advanceHome, homeCurrency) }}
+            <span v-if="advanceCurrency !== homeCurrency">
+              at {{ effectiveAdvanceRate }} {{ homeCurrency }} per {{ advanceCurrency }}
             </span>
           </span>
           <span
             v-else
             class="text-warning"
-          >Enter an exchange rate to see the JPY equivalent.</span>
+          >Enter an exchange rate to see the {{ homeCurrency }} equivalent.</span>
         </div>
       </div>
     </UCard>

@@ -5,6 +5,7 @@ import type { BudgetInput } from '#shared/domain/summary'
 
 const props = defineProps<{
   tripId: string
+  homeCurrency: string
   /** Current allowances, plus the actuals already spent against each. */
   perCategory: { category: BudgetInput['category'], allowance: number, actual: number }[]
 }>()
@@ -64,7 +65,7 @@ async function save() {
   <UModal
     v-model:open="open"
     title="Edit budgets"
-    description="What finance allocated per category, in JPY."
+    :description="`What was allocated per category, in ${homeCurrency}.`"
     :ui="{ content: 'max-w-lg', body: 'max-h-[70vh] overflow-y-auto' }"
   >
     <template #body>
@@ -77,7 +78,10 @@ async function save() {
           :description="error"
         />
 
-        <TripBudgetForm v-model="budgets" />
+        <TripBudgetForm
+          v-model="budgets"
+          :home-currency="homeCurrency"
+        />
 
         <UAlert
           v-for="row in nowOverspent"
@@ -85,7 +89,7 @@ async function save() {
           color="warning"
           variant="subtle"
           icon="i-lucide-triangle-alert"
-          :description="`This puts that category over budget — ${formatMoney(row.actual, 'JPY')} is already spent against it.`"
+          :description="`This puts that category over budget — ${formatMoney(row.actual, homeCurrency)} is already spent against it.`"
         />
       </div>
     </template>

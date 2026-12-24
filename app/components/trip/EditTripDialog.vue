@@ -132,6 +132,7 @@ async function save() {
             <UInputNumber
               v-model="advance"
               :min="0"
+              :step-snapping="false"
               :disabled="locked"
               class="w-full"
             />
@@ -144,6 +145,7 @@ async function save() {
             <UInputNumber
               v-model="additional"
               :min="0"
+              :step-snapping="false"
               :disabled="locked"
               class="w-full"
             />

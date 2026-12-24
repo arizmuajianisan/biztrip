@@ -15,24 +15,25 @@ const budgets = [
 
 describe('computeSummary', () => {
   it('returns a row for every category in canonical order', () => {
-    const s = computeSummary({ budgets, expenses: [], advanceHome: 0 })
+    const s = computeSummary({ homeCurrency: 'JPY', budgets, expenses: [], advanceHome: 0 })
     expect(s.perCategory.map(r => r.category)).toEqual([...EXPENSE_CATEGORIES])
   })
 
   it('treats missing budget rows as zero allowance', () => {
-    const s = computeSummary({ budgets: [], expenses: [], advanceHome: 0 })
+    const s = computeSummary({ homeCurrency: 'JPY', budgets: [], expenses: [], advanceHome: 0 })
     expect(s.reimbursableAllowance).toBe(0)
     expect(s.perDiemAllowance).toBe(0)
   })
 
   it('excludes per diem from reimbursable totals', () => {
-    const s = computeSummary({ budgets, expenses: [], advanceHome: 0 })
+    const s = computeSummary({ homeCurrency: 'JPY', budgets, expenses: [], advanceHome: 0 })
     expect(s.reimbursableAllowance).toBe(270000)
     expect(s.perDiemAllowance).toBe(60000)
   })
 
   it('computes budget remaining from reimbursable actuals only', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [
         { category: 'hotel', amountHome: 80000 },
@@ -48,6 +49,7 @@ describe('computeSummary', () => {
 
   it('per diem spending never affects return to company', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [
         { category: 'hotel', amountHome: 80000 },
@@ -62,6 +64,7 @@ describe('computeSummary', () => {
 
   it('reports a negative return as company owing the employee', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [{ category: 'air_ticket', amountHome: 250000 }],
       advanceHome: 200000
@@ -73,6 +76,7 @@ describe('computeSummary', () => {
 
   it('flags over budget with the overage amount', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [{ category: 'air_ticket', amountHome: 300000 }],
       advanceHome: 0
@@ -83,6 +87,7 @@ describe('computeSummary', () => {
 
   it('is not over budget when exactly on budget', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [{ category: 'air_ticket', amountHome: 270000 }],
       advanceHome: 0
@@ -93,6 +98,7 @@ describe('computeSummary', () => {
 
   it('reports per-category overage independently', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [{ category: 'taxi_bus', amountHome: 25000 }],
       advanceHome: 0
@@ -105,6 +111,7 @@ describe('computeSummary', () => {
 
   it('keeps the sign when per diem is overspent', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets,
       expenses: [{ category: 'per_diem', amountHome: 70000 }],
       advanceHome: 0
@@ -160,14 +167,14 @@ describe('computeSummary', () => {
     })
 
     it('keeps the whole per diem entitlement even when none of it was spent', () => {
-      const s = computeSummary({ ...realTrip, expenses: [{ category: 'hotel', amountHome: 42285 }] })
+      const s = computeSummary({ homeCurrency: 'JPY', ...realTrip, expenses: [{ category: 'hotel', amountHome: 42285 }] })
       expect(s.perDiemActual).toBe(0)
       expect(s.perDiemKept).toBe(30000)
       expect(s.returnToCompany).toBe(95000 - 42285 - 30000)
     })
 
     it('treats a missing additional payment as zero', () => {
-      const s = computeSummary({ ...realTrip, additionalAdvanceHome: undefined })
+      const s = computeSummary({ homeCurrency: 'JPY', ...realTrip, additionalAdvanceHome: undefined })
       expect(s.advanceAdditional).toBe(0)
       expect(s.advanceHome).toBe(90000)
       expect(s.returnToCompany).toBe(90000 - 48855 - 30000)
@@ -176,6 +183,7 @@ describe('computeSummary', () => {
 
   it('rounds to whole yen', () => {
     const s = computeSummary({
+      homeCurrency: 'JPY',
       budgets: [{ category: 'other', amount: 1000 }],
       expenses: [
         { category: 'other', amountHome: 333.33 },
@@ -184,5 +192,19 @@ describe('computeSummary', () => {
       advanceHome: 0
     })
     expect(s.reimbursableActual).toBe(667)
+  })
+})
+
+describe('computeSummary in a currency with cents', () => {
+  it('keeps the cents instead of rounding to whole units', () => {
+    const s = computeSummary({
+      homeCurrency: 'USD',
+      budgets: [{ category: 'hotel', amount: 100.5 }, { category: 'per_diem', amount: 20.25 }],
+      expenses: [{ category: 'hotel', amountHome: 40.1 }, { category: 'hotel', amountHome: 40.2 }],
+      advanceHome: 150.75
+    })
+    expect(s.reimbursableActual).toBe(80.3)
+    expect(s.budgetRemaining).toBe(20.2)
+    expect(s.returnToCompany).toBe(50.2)
   })
 })

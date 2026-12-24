@@ -4,6 +4,7 @@ import type { TripSummary } from '#shared/domain/summary'
 
 const props = defineProps<{
   summary: TripSummary
+  homeCurrency: string
   advanceAmount: number
   advanceCurrency: string
   advanceRate: number
@@ -39,12 +40,12 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
       <div class="flex justify-between gap-4">
         <dt>Temporary Payment (cash advance)</dt>
         <dd class="figure text-right">
-          {{ formatMoney(summary.advanceBase, 'JPY') }}
+          {{ formatMoney(summary.advanceBase, homeCurrency) }}
           <span
-            v-if="advanceCurrency !== 'JPY'"
+            v-if="advanceCurrency !== homeCurrency"
             class="text-muted block text-xs"
           >
-            {{ formatMoney(advanceAmount, advanceCurrency) }} at {{ advanceRate }} JPY per {{ advanceCurrency }}
+            {{ formatMoney(advanceAmount, advanceCurrency) }} at {{ advanceRate }} {{ homeCurrency }} per {{ advanceCurrency }}
           </span>
         </dd>
       </div>
@@ -58,7 +59,7 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
           <span class="text-muted text-xs block">Emergency cash, on top of the advance</span>
         </dt>
         <dd class="figure">
-          + {{ formatMoney(summary.advanceAdditional, 'JPY') }}
+          + {{ formatMoney(summary.advanceAdditional, homeCurrency) }}
         </dd>
       </div>
 
@@ -68,14 +69,14 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
       >
         <dt>Total cash held</dt>
         <dd class="figure">
-          {{ formatMoney(summary.advanceHome, 'JPY') }}
+          {{ formatMoney(summary.advanceHome, homeCurrency) }}
         </dd>
       </div>
 
       <div class="flex justify-between gap-4">
         <dt>Total reimbursable expenses</dt>
         <dd class="figure">
-          − {{ formatMoney(summary.reimbursableActual, 'JPY') }}
+          − {{ formatMoney(summary.reimbursableActual, homeCurrency) }}
         </dd>
       </div>
 
@@ -85,7 +86,7 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
           <span class="text-muted text-xs block">Retained in full, not reimbursed</span>
         </dt>
         <dd class="figure">
-          − {{ formatMoney(summary.perDiemKept, 'JPY') }}
+          − {{ formatMoney(summary.perDiemKept, homeCurrency) }}
         </dd>
       </div>
 
@@ -95,12 +96,16 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
           class="figure"
           :class="owed ? 'text-warning' : ''"
         >
-          {{ formatMoney(owed ? summary.companyOwesEmployee : summary.returnToCompany, 'JPY') }}
+          {{ formatMoney(owed ? summary.companyOwesEmployee : summary.returnToCompany, homeCurrency) }}
         </dd>
       </div>
     </dl>
 
-    <div class="bg-elevated/60 rounded-md p-3 space-y-2">
+    <!-- Nothing to convert when the budget is already in the settlement currency. -->
+    <div
+      v-if="settlementCurrency !== homeCurrency"
+      class="bg-elevated/60 rounded-md p-3 space-y-2"
+    >
       <div
         v-if="effective"
         class="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4 text-sm"
@@ -110,7 +115,7 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
             {{ owed ? 'Company owes you' : 'Amount to transfer' }} in {{ effective.currency }}
           </p>
           <p class="text-xs text-muted">
-            At {{ effective.rate }} {{ effective.currency }} per JPY
+            At {{ effective.rate }} {{ effective.currency }} per {{ homeCurrency }}
             <span v-if="effective.rateDate !== 'manual'">· rate of {{ effective.rateDate }}</span>
             <span v-else>· rate entered manually</span>
           </p>
@@ -125,16 +130,18 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
         class="space-y-2"
       >
         <p class="text-sm text-warning">
-          No published JPY → {{ settlementCurrency }} rate available. Enter one to convert.
+          No published {{ homeCurrency }} → {{ settlementCurrency }} rate available. Enter one to convert.
         </p>
         <UFormField
-          :label="`${settlementCurrency} per 1 JPY`"
+          :label="`${settlementCurrency} per 1 ${homeCurrency}`"
           class="no-print"
         >
           <UInputNumber
             v-model="manualRate"
             :min="0"
             :step="0.0001"
+            :step-snapping="false"
+            :format-options="{ maximumFractionDigits: 12 }"
             class="w-full sm:w-60"
           />
         </UFormField>

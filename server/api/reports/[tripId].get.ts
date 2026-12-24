@@ -39,6 +39,7 @@ export default defineEventHandler(async (event) => {
   const counts = new Map(receiptCounts.map(r => [r.expenseId, r.total]))
 
   const report = buildReport({
+    homeCurrency: trip.homeCurrency,
     budgets: budgets.map(b => ({ category: b.category, amount: b.amount })),
     expenses: expenseRows.map(e => ({
       id: e.id,
@@ -62,7 +63,7 @@ export default defineEventHandler(async (event) => {
   // employee will actually transfer. A missing rate must not break the report.
   let settlement: { currency: string, rate: number, rateDate: string, amount: number } | null
   try {
-    const { rate, date } = await fetchRate('JPY', trip.settlementCurrency)
+    const { rate, date } = await fetchRate(trip.homeCurrency, trip.settlementCurrency)
     settlement = {
       currency: trip.settlementCurrency,
       rate,

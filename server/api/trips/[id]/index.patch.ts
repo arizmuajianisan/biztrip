@@ -70,7 +70,8 @@ export default defineEventHandler(async (event) => {
       && p.currency === trip.temporaryPaymentCurrency
     const frozen = await freezePayment(
       { ...p, fxRate: p.fxRate ?? (unchanged ? trip.temporaryPaymentFxRateToHome : undefined) },
-      start
+      start,
+      trip.homeCurrency
     )
     patch.temporaryPaymentAmount = frozen.amount
     patch.temporaryPaymentCurrency = frozen.currency
@@ -84,7 +85,8 @@ export default defineEventHandler(async (event) => {
       && p.currency === trip.additionalPaymentCurrency
     const frozen = await freezePayment(
       { ...p, fxRate: p.fxRate ?? (unchanged ? trip.additionalPaymentFxRateToHome : undefined) },
-      start
+      start,
+      trip.homeCurrency
     )
     patch.additionalPaymentAmount = frozen.amount
     patch.additionalPaymentCurrency = frozen.currency
@@ -108,6 +110,7 @@ export default defineEventHandler(async (event) => {
   if (input.currencies) {
     const currencies = normalizeCurrencies(
       input.currencies,
+      trip.homeCurrency,
       patch.defaultCurrency ?? trip.defaultCurrency,
       patch.settlementCurrency ?? trip.settlementCurrency
     )
