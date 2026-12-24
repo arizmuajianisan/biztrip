@@ -1,0 +1,41 @@
+{
+  // The public copy of BizTrip: same code as `wrangler.jsonc`, but its own
+  // Worker, database and bucket, so visitors never share storage with company
+  // data. A separate file rather than an `env` block, because Nitro's generated
+  // config does not support Wrangler environments.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "biztrip-public",
+  "main": "./.output/server/index.mjs",
+  "compatibility_date": "2026-06-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "NUXT_OPEN_SIGNUP": "true"
+  },
+  "assets": {
+    "directory": "./.output/public/",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "ratelimits": [
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "20261227",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "API_LIMITER",
+      "namespace_id": "20261228",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "RECEIPTS",
+      "bucket_name": "biztrip-public-receipts"
+    }
+  ]
+}

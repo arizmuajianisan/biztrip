@@ -3,6 +3,8 @@ import { can } from '#shared/domain/rbac'
 export default defineNuxtRouteMiddleware((to) => {
   const { loggedIn, user } = useUserSession()
 
+  if (to.path === '/privacy') return
+
   if (to.path === '/login') {
     return loggedIn.value ? navigateTo('/') : undefined
   }

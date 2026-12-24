@@ -36,6 +36,13 @@
       "when": 1798151762406,
       "tag": "0004_session_version",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798154223586,
+      "tag": "0005_google_sign_in",
+      "breakpoints": true
     }
   ]
 }

@@ -97,8 +97,33 @@ curl -X POST https://biztrip.arzlabserver.my.id/api/admin/seed -H "x-seed-token:
 ```
 
 This creates `superadmin@trip-ledger.local`, `admin@trip-ledger.local` and
-`user@trip-ledger.local`. **Change these passwords before real use** — via the
-Users screen, or by re-running the seeder against a fresh database.
+`user@trip-ledger.local` with random passwords. **Save them from the response:**
+they are shown once and never again.
+
+## Google sign-in
+
+Create a **Web application** OAuth client in Google Cloud Console with the
+redirect URI `https://<your-host>/api/auth/google` (and
+`http://localhost:3000/api/auth/google` for development), then set
+`NUXT_OAUTH_GOOGLE_CLIENT_ID` and `NUXT_OAUTH_GOOGLE_CLIENT_SECRET`. The button
+stays hidden until both are set.
+
+Google sign-in only admits people who already have an account, unless
+`NUXT_OPEN_SIGNUP=true`. An existing account is linked by email only for Gmail
+and Google Workspace addresses, the ones Google can vouch for.
+
+## Public copy
+
+A company's copy and a public one run the same code as two Workers, each with its
+own database, bucket and secrets. `wrangler.public.jsonc` defines the public one,
+with sign-up open.
+
+1. Create a new Neon **project** and apply the schema with `NUXT_DB_URL` pointing at it: `pnpm db:migrate`
+2. `pnpm wrangler r2 bucket create biztrip-public-receipts`
+3. `pnpm deploy:public`
+4. Set all five secrets with `pnpm wrangler secret put <NAME> --config wrangler.public.jsonc`:
+   `NUXT_DB_URL`, `NUXT_SESSION_PASSWORD` and `NUXT_SEED_TOKEN` (new values, not the
+   company ones), `NUXT_OAUTH_GOOGLE_CLIENT_ID`, `NUXT_OAUTH_GOOGLE_CLIENT_SECRET`
 
 ## Commands
 
@@ -108,7 +133,8 @@ Users screen, or by re-running the seeder against a fresh database.
 | `pnpm test` | Unit tests for the money engine, report assembly, FX parsing, RBAC |
 | `pnpm lint` / `pnpm typecheck` | ESLint / `vue-tsc` |
 | `pnpm db:generate` / `pnpm db:migrate` | Generate and apply Drizzle migrations |
-| `pnpm deploy` | Build and deploy the Worker |
+| `pnpm deploy` | Build and deploy the company Worker |
+| `pnpm deploy:public` | Build and deploy the public Worker |
 
 Deployment needs three secrets set on the Worker:
 

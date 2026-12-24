@@ -14,7 +14,9 @@ const fxRate = (name: string) => numeric(name, { precision: 18, scale: 8, mode: 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  // Null for people who only ever sign in with Google.
+  passwordHash: text('password_hash'),
+  googleId: text('google_id').unique(),
   role: roleEnum('role').notNull().default('user'),
   displayName: text('display_name').notNull(),
   isActive: boolean('is_active').notNull().default(true),
