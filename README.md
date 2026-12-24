@@ -120,18 +120,12 @@ Where sign-up is open, the sign-in page offers a demo: a private temporary
 account with a sample trip. It stops working after 24 hours and is removed the next time
 someone starts one. Receipt uploads are off in demos.
 
-## Public copy
+## Running a private copy
 
-A company's copy and a public one run the same code as two Workers, each with its
-own database, bucket and secrets. `wrangler.public.jsonc` defines the public one,
-with sign-up open.
-
-1. Create a new Neon **project** and apply the schema with `NUXT_DB_URL` pointing at it: `pnpm db:migrate`
-2. `pnpm wrangler r2 bucket create biztrip-public-receipts`
-3. `pnpm deploy:public`
-4. Set all five secrets with `pnpm wrangler secret put <NAME> --config wrangler.public.jsonc`:
-   `NUXT_DB_URL`, `NUXT_SESSION_PASSWORD` and `NUXT_SEED_TOKEN` (new values, not the
-   company ones), `NUXT_OAUTH_GOOGLE_CLIENT_ID`, `NUXT_OAUTH_GOOGLE_CLIENT_SECRET`
+The live site is open to everyone. To run BizTrip for one company, deploy it
+separately with its own Worker name, database, bucket and secrets, and set
+`NUXT_OPEN_SIGNUP` to `"false"` in `wrangler.jsonc`. Only accounts an admin creates
+can then sign in, with a password or Google, and the demo is off.
 
 ## Commands
 
@@ -141,15 +135,16 @@ with sign-up open.
 | `pnpm test` | Unit tests for the money engine, report assembly, FX parsing, RBAC |
 | `pnpm lint` / `pnpm typecheck` | ESLint / `vue-tsc` |
 | `pnpm db:generate` / `pnpm db:migrate` | Generate and apply Drizzle migrations |
-| `pnpm deploy` | Build and deploy the company Worker |
-| `pnpm deploy:public` | Build and deploy the public Worker |
+| `pnpm deploy` | Build and deploy the Worker |
 
-Deployment needs three secrets set on the Worker:
+Deployment needs these secrets set on the Worker (the Google ones are optional):
 
 ```bash
 pnpm wrangler secret put NUXT_DB_URL
 pnpm wrangler secret put NUXT_SESSION_PASSWORD
 pnpm wrangler secret put NUXT_SEED_TOKEN
+pnpm wrangler secret put NUXT_OAUTH_GOOGLE_CLIENT_ID
+pnpm wrangler secret put NUXT_OAUTH_GOOGLE_CLIENT_SECRET
 ```
 
 ## Testing approach
