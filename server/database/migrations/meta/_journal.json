@@ -29,6 +29,13 @@
       "when": 1788254117996,
       "tag": "0003_natural_dormammu",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798151762406,
+      "tag": "0004_session_version",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { EXPENSE_CATEGORIES } from '../../../shared/domain/categories'
 import { schema, useDb } from '../../utils/db'
 import { requireRole } from '../../utils/guard'
+import { assertTripQuota } from '../../utils/quota'
 import { freezePayment, normalizeCurrencies, tripCreateSchema } from '../../utils/trip'
 import { can } from '../../../shared/domain/rbac'
 import { validate } from '../../utils/validate'
@@ -10,18 +11,20 @@ export default defineEventHandler(async (event) => {
   const actor = await requireRole(event, 'own_trips')
   const input = validate(tripCreateSchema, await readBody(event))
 
-  // Only a superadmin may create a trip on somebody else's behalf.
+  // Only an admin or superadmin may create a trip on somebody else's behalf.
   if (input.userId && input.userId !== actor.id && !can(actor.role, 'any_trips')) {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
   }
   const ownerId = input.userId ?? actor.id
+
+  const db = useDb(event)
+  await assertTripQuota(db, ownerId)
 
   const advance = await freezePayment(input.temporaryPayment, input.startDate)
   const additional = input.additionalPayment
     ? await freezePayment(input.additionalPayment, input.startDate)
     : null
 
-  const db = useDb(event)
   const [trip] = await db.insert(schema.trips).values({
     userId: ownerId,
     name: input.name,

@@ -35,12 +35,16 @@ const manualRate = ref<number | undefined>(undefined)
 
 const error = ref<string | null>(null)
 const saving = ref(false)
+// Set once a new expense is stored, so retrying after a failed receipt upload
+// updates that expense instead of logging it twice.
+const createdId = ref<string | undefined>(undefined)
 const uploader = useTemplateRef<{ upload: (id: string) => Promise<void> }>('uploader')
 
 // Reset to either the edited expense or a blank entry each time the modal opens.
 watch(open, (isOpen) => {
   if (!isOpen) return
   error.value = null
+  createdId.value = undefined
   manualRate.value = undefined
   if (props.expense) {
     amount.value = props.expense.amount
@@ -108,7 +112,7 @@ async function save() {
 
   saving.value = true
   try {
-    let expenseId = props.expense?.id
+    let expenseId = props.expense?.id ?? createdId.value
     if (expenseId) {
       await $fetch(`/api/expenses/${expenseId}`, {
         method: 'PATCH',
@@ -135,14 +139,20 @@ async function save() {
         }
       })
       expenseId = created.id
+      createdId.value = created.id
     }
 
     await uploader.value?.upload(expenseId!)
     open.value = false
     emit('saved')
   } catch (e) {
-    error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage
-      ?? 'Could not save the expense.'
+    const reason = (e as { data?: { statusMessage?: string } }).data?.statusMessage
+    if (createdId.value) {
+      error.value = `The expense is saved, but its receipts did not upload${reason ? `: ${reason}` : ''}. Save again to retry.`
+      emit('saved')
+    } else {
+      error.value = reason ?? 'Could not save the expense.'
+    }
   } finally {
     saving.value = false
   }

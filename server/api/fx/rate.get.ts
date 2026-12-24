@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { fetchRate } from '../../utils/fx'
 import { requireUser } from '../../utils/guard'
+import { assertRateLimit } from '../../utils/rateLimit'
 import { validate } from '../../utils/validate'
 
 const query = z.object({
@@ -10,7 +11,8 @@ const query = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-  await requireUser(event)
+  const user = await requireUser(event)
+  await assertRateLimit(event, 'API_LIMITER', `fx:${user.id}`)
   const { from, to, date } = validate(query, getQuery(event))
   try {
     return await fetchRate(from.toUpperCase(), to.toUpperCase(), date)

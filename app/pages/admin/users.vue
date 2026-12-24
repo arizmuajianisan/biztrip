@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ROLE_LABELS, ROLES, can, type Role } from '#shared/domain/rbac'
+import { ROLE_LABELS, ROLES, mayManageAccount, type Role } from '#shared/domain/rbac'
 
 useSeoMeta({ title: 'Users' })
 
@@ -17,10 +17,14 @@ const { data: users, refresh, status } = await useFetch<ManagedUser[]>('/api/use
 
 // An admin can only ever create or manage plain users.
 const assignableRoles = computed(() =>
-  (actor.value && can(actor.value.role, 'any_trips') ? ROLES : ['user'] as const)
+  (actor.value?.role === 'superadmin' ? ROLES : ['user'] as const)
     .map(value => ({ label: ROLE_LABELS[value as Role], value: value as Role })))
 
-const canChangeRole = computed(() => !!actor.value && can(actor.value.role, 'any_trips'))
+const canChangeRole = computed(() => actor.value?.role === 'superadmin')
+
+function canManage(row: ManagedUser) {
+  return !!actor.value && (row.id === actor.value.id || mayManageAccount(actor.value.role, row.role))
+}
 
 const createOpen = ref(false)
 const editing = ref<ManagedUser | null>(null)
@@ -144,7 +148,7 @@ function formatDate(value: string) {
           Users
         </h1>
         <p class="text-muted text-sm">
-          Accounts that can sign in to Trip Ledger.
+          Accounts that can sign in to BizTrip.
         </p>
       </div>
       <UButton
@@ -200,6 +204,7 @@ function formatDate(value: string) {
 
           <!-- Three text buttons overflow a phone row, so mobile gets one menu. -->
           <UDropdownMenu
+            v-if="canManage(row)"
             :items="rowActions(row)"
             class="sm:hidden shrink-0"
           >
@@ -211,7 +216,10 @@ function formatDate(value: string) {
             />
           </UDropdownMenu>
 
-          <div class="hidden sm:flex sm:items-center sm:gap-1">
+          <div
+            v-if="canManage(row)"
+            class="hidden sm:flex sm:items-center sm:gap-1"
+          >
             <UButton
               label="Edit"
               color="neutral"

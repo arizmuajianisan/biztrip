@@ -1,3 +1,5 @@
+<img src="public/favicon.svg" alt="" width="72">
+
 # BizTrip
 
 Track business-trip expenses as they happen — with receipt photos, in whatever
@@ -44,19 +46,19 @@ Everything authoritative is in **JPY** (the company is Japanese).
 | Log in | ✓ | ✓ | ✓ |
 | Full CRUD on own trips / expenses / receipts | ✓ | ✓ | ✓ |
 | View and edit **any** user's trips | — | ✓ | ✓ |
-| Edit per-category budgets after trip setup | — | ✓ | ✓ |
+| Edit budgets on own trips after setup | ✓ | ✓ | ✓ |
 | Rename and reassign a trip to another owner | — | ✓ | ✓ |
-| Create, edit, deactivate users; reset passwords | — | ✓ | ✓ |
-| Create or promote **privileged** accounts | — | — | ✓ |
+| Create, edit, deactivate `user` accounts; reset their passwords | — | ✓ | ✓ |
+| Create, edit, deactivate or promote **privileged** accounts | — | — | ✓ |
 
 `admin` and `superadmin` have identical reach over trip data; they differ only
-in user management, where minting or promoting an `admin`/`superadmin` account
+in user management, where anything touching an `admin`/`superadmin` account
 stays superadmin-only.
 
-A traveller sets the category allowances when creating a trip, but cannot
-change them afterwards — from that point the budget is an allocation from
-above. Nobody can deactivate or promote themselves. Deactivated users cannot
-log in; their data is retained.
+A traveller sets the category allowances when creating a trip and can correct
+them until it is closed. Nobody can deactivate or promote themselves.
+Deactivating a user or resetting their password signs them out everywhere at
+once; their data is retained.
 
 Closing a trip freezes its expenses, its budgets and its cash advance, so a
 report already sent to finance cannot change underneath it. A trip can be
@@ -64,6 +66,12 @@ reopened to make a correction.
 
 > The role table in the design spec reflects the original design, where `admin`
 > had no trip access at all. It was widened later; this table is current.
+
+## Limits
+
+Each account may hold 100 trips and 500 MB of receipts, and each trip 500
+expenses (`shared/domain/limits.ts`). Sign-in attempts and writes are also
+rate-limited through the bindings in `wrangler.jsonc`.
 
 ## Stack
 

@@ -39,16 +39,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 <template>
   <UCard class="w-full max-w-sm">
     <template #header>
-      <div class="flex items-center gap-2">
-        <UIcon
-          name="i-lucide-receipt-text"
-          class="text-primary size-5"
-        />
-        <h1 class="font-semibold">
-          Trip Ledger
-        </h1>
-      </div>
-      <p class="text-sm text-muted mt-1">
+      <h1>
+        <AppLogo />
+      </h1>
+      <p class="text-sm text-muted mt-2">
         Sign in to track your business trip expenses.
       </p>
     </template>

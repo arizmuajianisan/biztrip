@@ -18,6 +18,8 @@ export const users = pgTable('users', {
   role: roleEnum('role').notNull().default('user'),
   displayName: text('display_name').notNull(),
   isActive: boolean('is_active').notNull().default(true),
+  // Bumped on password reset and deactivation, which signs out every device.
+  sessionVersion: integer('session_version').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 })
 

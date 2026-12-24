@@ -1,10 +1,28 @@
 import { eq } from 'drizzle-orm'
 import type { H3Event } from 'h3'
+import type { User } from '#auth-utils'
 import { can, type Action } from '../../shared/domain/rbac'
 import { schema, useDb } from './db'
+import { assertRateLimit } from './rateLimit'
+import { findSessionUser } from './session'
 
-export async function requireUser(event: H3Event) {
-  const { user } = await requireUserSession(event)
+/**
+ * The signed-in user, re-read from the database so that deactivation, role
+ * changes and password resets apply at once. Resolved once per request.
+ */
+export async function requireUser(event: H3Event): Promise<User> {
+  if (event.context.currentUser) return event.context.currentUser as User
+
+  const session = await requireUserSession(event)
+  const user = await findSessionUser(event, session.user.id, session.secure?.sessionVersion)
+  if (!user) {
+    await clearUserSession(event)
+    throw createError({ statusCode: 401, statusMessage: 'Session is no longer valid' })
+  }
+
+  if (event.method !== 'GET') await assertRateLimit(event, 'API_LIMITER', user.id)
+
+  event.context.currentUser = user
   return user
 }
 
@@ -16,7 +34,7 @@ export async function requireRole(event: H3Event, action: Action) {
   return user
 }
 
-/** Resolves a trip the caller may act on: their own, or any trip if superadmin. */
+/** Resolves a trip the caller may act on: their own, or any trip if admin. */
 export async function requireTrip(event: H3Event, tripId: string) {
   const user = await requireUser(event)
   const db = useDb(event)
