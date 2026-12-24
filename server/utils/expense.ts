@@ -48,13 +48,18 @@ export async function nextSortIndex(
  * spend date; falls back to a caller-supplied manual rate so logging is never
  * blocked by an unsupported currency or an unreachable API.
  */
-export async function resolveRate(currencyCode: string, spentAt: string, manualRate?: number): Promise<{
+export async function resolveRate(
+  currencyCode: string,
+  homeCurrency: string,
+  spentAt: string,
+  manualRate?: number
+): Promise<{
   rate: number
   source: 'api' | 'manual'
 }> {
-  if (currencyCode === 'JPY') return { rate: 1, source: 'api' }
+  if (currencyCode === homeCurrency) return { rate: 1, source: 'api' }
   try {
-    return { rate: (await fetchRate(currencyCode, 'JPY', spentAt)).rate, source: 'api' }
+    return { rate: (await fetchRate(currencyCode, homeCurrency, spentAt)).rate, source: 'api' }
   } catch {
     if (manualRate !== undefined) return { rate: manualRate, source: 'manual' }
     throw createError({ statusCode: 422, statusMessage: 'RATE_UNAVAILABLE' })

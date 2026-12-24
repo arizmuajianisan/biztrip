@@ -4,6 +4,7 @@ import type { TripSummary } from '#shared/domain/summary'
 
 const props = defineProps<{
   summary: TripSummary
+  homeCurrency: string
   advanceCurrency: string
   advanceAmount: number
   displayCurrency: string
@@ -14,23 +15,23 @@ const localRate = ref<number | null>(null)
 const showLocal = ref(false)
 
 watchEffect(async () => {
-  if (props.displayCurrency === 'JPY') {
+  if (props.displayCurrency === props.homeCurrency) {
     localRate.value = 1
     return
   }
   try {
-    const result = await $fetch('/api/fx/rate', { query: { from: 'JPY', to: props.displayCurrency } })
+    const result = await $fetch('/api/fx/rate', { query: { from: props.homeCurrency, to: props.displayCurrency } })
     localRate.value = result.rate
   } catch {
     localRate.value = null
   }
 })
 
-const canShowLocal = computed(() => props.displayCurrency !== 'JPY' && localRate.value !== null)
+const canShowLocal = computed(() => props.displayCurrency !== props.homeCurrency && localRate.value !== null)
 
-function display(yen: number) {
-  if (!showLocal.value || !canShowLocal.value) return formatMoney(yen, 'JPY')
-  return `≈ ${formatMoney(roundMoney(yen * localRate.value!, props.displayCurrency), props.displayCurrency)}`
+function display(amount: number) {
+  if (!showLocal.value || !canShowLocal.value) return formatMoney(amount, props.homeCurrency)
+  return `≈ ${formatMoney(roundMoney(amount * localRate.value!, props.displayCurrency), props.displayCurrency)}`
 }
 </script>
 
@@ -51,14 +52,14 @@ function display(yen: number) {
           v-if="summary.isOverBudget"
           class="text-sm text-error"
         >
-          Over budget by {{ formatMoney(summary.overBudgetBy, 'JPY') }}
+          Over budget by {{ formatMoney(summary.overBudgetBy, homeCurrency) }}
         </p>
         <p
           v-else
           class="text-sm text-muted figure"
         >
-          {{ formatMoney(summary.reimbursableActual, 'JPY') }} of
-          {{ formatMoney(summary.reimbursableAllowance, 'JPY') }} spent
+          {{ formatMoney(summary.reimbursableActual, homeCurrency) }} of
+          {{ formatMoney(summary.reimbursableAllowance, homeCurrency) }} spent
         </p>
       </UCard>
 
@@ -81,8 +82,8 @@ function display(yen: number) {
           {{ display(summary.perDiemRemaining) }}
         </p>
         <p class="text-sm text-muted figure">
-          {{ formatMoney(summary.perDiemActual, 'JPY') }} of
-          {{ formatMoney(summary.perDiemAllowance, 'JPY') }} spent
+          {{ formatMoney(summary.perDiemActual, homeCurrency) }} of
+          {{ formatMoney(summary.perDiemAllowance, homeCurrency) }} spent
         </p>
       </UCard>
     </div>
@@ -99,9 +100,9 @@ function display(yen: number) {
             Cash advance
           </dt>
           <dd class="figure text-right sm:text-left">
-            {{ formatMoney(summary.advanceHome, 'JPY') }}
+            {{ formatMoney(summary.advanceHome, homeCurrency) }}
             <span
-              v-if="advanceCurrency !== 'JPY'"
+              v-if="advanceCurrency !== homeCurrency"
               class="text-muted block sm:inline text-xs"
             >
               ({{ formatMoney(advanceAmount, advanceCurrency) }})
@@ -113,7 +114,7 @@ function display(yen: number) {
             Reimbursable spent
           </dt>
           <dd class="figure">
-            {{ formatMoney(summary.reimbursableActual, 'JPY') }}
+            {{ formatMoney(summary.reimbursableActual, homeCurrency) }}
           </dd>
         </div>
         <div class="flex items-baseline justify-between gap-3 px-4 py-2.5 sm:block sm:p-0">
@@ -124,7 +125,7 @@ function display(yen: number) {
             class="figure font-medium"
             :class="summary.companyOwesEmployee ? 'text-warning' : ''"
           >
-            {{ formatMoney(summary.companyOwesEmployee || summary.returnToCompany, 'JPY') }}
+            {{ formatMoney(summary.companyOwesEmployee || summary.returnToCompany, homeCurrency) }}
           </dd>
         </div>
 

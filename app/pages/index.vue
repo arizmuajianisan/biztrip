@@ -161,11 +161,11 @@ function dateRange(start: string, end: string) {
                 class="text-lg font-semibold figure whitespace-nowrap"
                 :class="trip.isOverBudget ? 'text-error' : 'text-highlighted'"
               >
-                {{ formatMoney(trip.budgetRemaining, 'JPY') }}
+                {{ formatMoney(trip.budgetRemaining, trip.homeCurrency) }}
               </p>
               <p class="text-xs text-muted figure whitespace-nowrap">
-                {{ formatMoney(trip.reimbursableActual, 'JPY') }} of
-                {{ formatMoney(trip.reimbursableAllowance, 'JPY') }}
+                {{ formatMoney(trip.reimbursableActual, trip.homeCurrency) }} of
+                {{ formatMoney(trip.reimbursableAllowance, trip.homeCurrency) }}
               </p>
             </div>
           </div>

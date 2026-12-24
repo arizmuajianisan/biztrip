@@ -14,7 +14,9 @@ amounts, and receipt photos never taken.
 
 ## How the money works
 
-Everything authoritative is in **JPY** (the company is Japanese).
+Everything authoritative is in the trip's **budget currency**: JPY by default,
+chosen when the trip is created and fixed from then on, because every stored
+figure is converted into it.
 
 - Company budget is allocated per category. Seven categories are reimbursable:
   Air Ticket, Taxi & Bus, Hotel Bill, Train Fee, Travel Procedure Expense,

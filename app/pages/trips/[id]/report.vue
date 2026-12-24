@@ -84,7 +84,7 @@ function print() {
         variant="subtle"
         icon="i-lucide-eye-off"
         title="Per Diem spending hidden"
-        :description="`This is the company copy. The ${formatMoney(summary.perDiemKept, 'JPY')} allowance still appears in the settlement, because it explains why it is not returned.`"
+        :description="`This is the company copy. The ${formatMoney(summary.perDiemKept, data.trip.homeCurrency)} allowance still appears in the settlement, because it explains why it is not returned.`"
       />
 
       <header class="space-y-1">
@@ -105,6 +105,7 @@ function print() {
         v-for="row in data.report.reimbursable"
         :key="row.category"
         :row="row"
+        :home-currency="data.trip.homeCurrency"
       />
 
       <section class="space-y-2">
@@ -115,13 +116,13 @@ function print() {
           <div class="flex justify-between">
             <dt>Total allowance</dt>
             <dd class="figure">
-              {{ formatMoney(summary.reimbursableAllowance, 'JPY') }}
+              {{ formatMoney(summary.reimbursableAllowance, data.trip.homeCurrency) }}
             </dd>
           </div>
           <div class="flex justify-between">
             <dt>Total actual</dt>
             <dd class="figure">
-              {{ formatMoney(summary.reimbursableActual, 'JPY') }}
+              {{ formatMoney(summary.reimbursableActual, data.trip.homeCurrency) }}
             </dd>
           </div>
         </dl>
@@ -132,13 +133,14 @@ function print() {
             : 'bg-success/10 text-success'"
         >
           {{ summary.isOverBudget
-            ? `OVER BUDGET by ${formatMoney(summary.overBudgetBy, 'JPY')}`
-            : `UNDER BUDGET by ${formatMoney(summary.budgetRemaining, 'JPY')}` }}
+            ? `OVER BUDGET by ${formatMoney(summary.overBudgetBy, data.trip.homeCurrency)}`
+            : `UNDER BUDGET by ${formatMoney(summary.budgetRemaining, data.trip.homeCurrency)}` }}
         </div>
       </section>
 
       <ReportSettlementBlock
         :summary="summary"
+        :home-currency="data.trip.homeCurrency"
         :advance-amount="data.trip.temporaryPaymentAmount"
         :advance-currency="data.trip.temporaryPaymentCurrency"
         :advance-rate="data.trip.temporaryPaymentFxRateToHome"
@@ -157,25 +159,26 @@ function print() {
           <div class="flex justify-between">
             <dt>Allowance</dt>
             <dd class="figure">
-              {{ formatMoney(summary.perDiemAllowance, 'JPY') }}
+              {{ formatMoney(summary.perDiemAllowance, data.trip.homeCurrency) }}
             </dd>
           </div>
           <div class="flex justify-between">
             <dt>Spent</dt>
             <dd class="figure">
-              {{ formatMoney(summary.perDiemActual, 'JPY') }}
+              {{ formatMoney(summary.perDiemActual, data.trip.homeCurrency) }}
             </dd>
           </div>
           <div class="flex justify-between font-medium">
             <dt>Remaining — kept by the employee</dt>
             <dd class="figure">
-              {{ formatMoney(summary.perDiemRemaining, 'JPY') }}
+              {{ formatMoney(summary.perDiemRemaining, data.trip.homeCurrency) }}
             </dd>
           </div>
         </dl>
         <ReportCategoryTable
           v-if="data.report.perDiem.expenses.length"
           :row="data.report.perDiem"
+          :home-currency="data.trip.homeCurrency"
         />
       </section>
 

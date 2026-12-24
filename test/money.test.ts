@@ -32,11 +32,16 @@ describe('roundMoney', () => {
 describe('toHome', () => {
   it('converts to whole yen', () => {
     // 150000 IDR at 0.0096 JPY per IDR
-    expect(toHome(150000, 0.0096)).toBe(1440)
+    expect(toHome(150000, 0.0096, 'JPY')).toBe(1440)
+  })
+
+  it('keeps cents for a home currency that has them', () => {
+    // 1500000 IDR at 0.000054262 USD per IDR
+    expect(toHome(1500000, 0.000054262, 'USD')).toBe(81.39)
   })
 
   it('is identity at rate 1', () => {
-    expect(toHome(5000, 1)).toBe(5000)
+    expect(toHome(5000, 1, 'JPY')).toBe(5000)
   })
 })
 

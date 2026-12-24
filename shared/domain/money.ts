@@ -1,6 +1,7 @@
 export const ZERO_DECIMAL_CURRENCIES = new Set(['JPY', 'IDR', 'KRW', 'VND', 'CLP', 'ISK', 'TWD'])
 
-export const HOME_CURRENCY = 'JPY'
+/** What a new trip is budgeted in until its owner picks something else. */
+export const DEFAULT_HOME_CURRENCY = 'JPY'
 
 export function decimalsFor(currency: string): number {
   return ZERO_DECIMAL_CURRENCIES.has(currency) ? 0 : 2
@@ -11,9 +12,9 @@ export function roundMoney(value: number, currency: string): number {
   return Math.round((value + Number.EPSILON) * factor) / factor
 }
 
-/** Convert an amount in a foreign currency to home currency (JPY) using a frozen rate. */
-export function toHome(amount: number, rateToHome: number): number {
-  return roundMoney(amount * rateToHome, HOME_CURRENCY)
+/** Convert an amount in a foreign currency to the trip's home currency using a frozen rate. */
+export function toHome(amount: number, rateToHome: number, homeCurrency: string): number {
+  return roundMoney(amount * rateToHome, homeCurrency)
 }
 
 export function formatMoney(value: number, currency: string): string {

@@ -208,6 +208,7 @@ function dateRange(start: string, end: string) {
 
     <TripSummaryHeadline
       :summary="summary"
+      :home-currency="trip.homeCurrency"
       :advance-currency="trip.temporaryPaymentCurrency"
       :advance-amount="trip.temporaryPaymentAmount"
       :display-currency="trip.defaultCurrency"
@@ -233,7 +234,10 @@ function dateRange(start: string, end: string) {
           />
         </div>
       </template>
-      <TripCategoryBars :summary="summary" />
+      <TripCategoryBars
+        :summary="summary"
+        :home-currency="trip.homeCurrency"
+      />
     </UCard>
 
     <UCard>
@@ -256,6 +260,7 @@ function dateRange(start: string, end: string) {
       </template>
       <ExpenseList
         :expenses="expenses"
+        :home-currency="trip.homeCurrency"
         :readonly="readonly"
         @edit="editExpense"
         @deleted="refresh"
@@ -289,6 +294,7 @@ function dateRange(start: string, end: string) {
     <ExpenseForm
       v-model:open="formOpen"
       :trip-id="trip.id"
+      :home-currency="trip.homeCurrency"
       :currencies="currencies"
       :default-currency="trip.defaultCurrency"
       :start-date="trip.startDate"
@@ -300,6 +306,7 @@ function dateRange(start: string, end: string) {
     <TripBudgetDialog
       v-model:open="budgetOpen"
       :trip-id="trip.id"
+      :home-currency="trip.homeCurrency"
       :per-category="summary.perCategory"
       @saved="refresh"
     />

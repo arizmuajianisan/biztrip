@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
   return {
     trip,
     summary: computeSummary({
+      homeCurrency: trip.homeCurrency,
       budgets: budgets.map(b => ({ category: b.category, amount: b.amount })),
       expenses: expenses.map(e => ({ category: e.category, amountHome: e.amountHome })),
       advanceHome: trip.temporaryPaymentAmountHome,

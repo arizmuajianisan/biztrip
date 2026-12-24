@@ -33,6 +33,7 @@ export default defineEventHandler(async (event) => {
 
   return rows.map(({ trip, ownerName, ownerEmail }) => {
     const summary = computeSummary({
+      homeCurrency: trip.homeCurrency,
       budgets: budgets.filter(b => b.tripId === trip.id),
       expenses: expenses.filter(e => e.tripId === trip.id),
       advanceHome: trip.temporaryPaymentAmountHome,

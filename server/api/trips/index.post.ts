@@ -20,15 +20,16 @@ export default defineEventHandler(async (event) => {
   const db = useDb(event)
   await assertTripQuota(db, ownerId)
 
-  const advance = await freezePayment(input.temporaryPayment, input.startDate)
+  const advance = await freezePayment(input.temporaryPayment, input.startDate, input.homeCurrency)
   const additional = input.additionalPayment
-    ? await freezePayment(input.additionalPayment, input.startDate)
+    ? await freezePayment(input.additionalPayment, input.startDate, input.homeCurrency)
     : null
 
   const [trip] = await db.insert(schema.trips).values({
     userId: ownerId,
     name: input.name,
     destinationCountry: input.destinationCountry,
+    homeCurrency: input.homeCurrency,
     defaultCurrency: input.defaultCurrency,
     settlementCurrency: input.settlementCurrency,
     temporaryPaymentAmount: advance.amount,
@@ -36,7 +37,7 @@ export default defineEventHandler(async (event) => {
     temporaryPaymentFxRateToHome: advance.rate,
     temporaryPaymentAmountHome: advance.amountHome,
     additionalPaymentAmount: additional?.amount ?? 0,
-    additionalPaymentCurrency: additional?.currency ?? 'JPY',
+    additionalPaymentCurrency: additional?.currency ?? input.homeCurrency,
     additionalPaymentFxRateToHome: additional?.rate ?? 1,
     additionalPaymentAmountHome: additional?.amountHome ?? 0,
     startDate: input.startDate,
@@ -53,7 +54,7 @@ export default defineEventHandler(async (event) => {
       EXPENSE_CATEGORIES.map(category => ({ tripId: trip!.id, category, amount: budgetFor(category) }))
     )
     await db.insert(schema.tripCurrencies).values(
-      normalizeCurrencies(input.currencies, input.defaultCurrency, input.settlementCurrency)
+      normalizeCurrencies(input.currencies, input.homeCurrency, input.defaultCurrency, input.settlementCurrency)
         .map(currency => ({ tripId: trip!.id, currency }))
     )
   } catch (error) {

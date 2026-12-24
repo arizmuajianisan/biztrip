@@ -9,7 +9,9 @@ export const tripStatusEnum = pgEnum('trip_status', ['active', 'closed'])
 export const rateSourceEnum = pgEnum('rate_source', ['api', 'manual'])
 
 const money = (name: string) => numeric(name, { precision: 18, scale: 4, mode: 'number' })
-const fxRate = (name: string) => numeric(name, { precision: 18, scale: 8, mode: 'number' })
+// Twelve decimals: one rupiah is about 0.000054 US dollars, and eight would drop
+// digits that matter once multiplied by millions.
+const fxRate = (name: string) => numeric(name, { precision: 24, scale: 12, mode: 'number' })
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),

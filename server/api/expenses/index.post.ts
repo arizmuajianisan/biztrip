@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb(event)
   await assertExpenseQuota(db, trip.id)
 
-  const { rate, source } = await resolveRate(input.currency, input.spentAt, input.fxRate)
+  const { rate, source } = await resolveRate(input.currency, trip.homeCurrency, input.spentAt, input.fxRate)
 
   const [expense] = await db.insert(schema.expenses).values({
     tripId: trip.id,
@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     amount: input.amount,
     currency: input.currency,
     fxRateToHome: rate,
-    amountHome: toHome(input.amount, rate),
+    amountHome: toHome(input.amount, rate, trip.homeCurrency),
     rateSource: source,
     spentAt: input.spentAt,
     sortIndex: await nextSortIndex(db, trip.id, input.spentAt),

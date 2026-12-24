@@ -32,12 +32,14 @@ export interface Report {
  * `computeSummary`, so the report can never disagree with the dashboard.
  */
 export function buildReport(input: {
+  homeCurrency: string
   budgets: BudgetInput[]
   expenses: (ReportExpense & { category: ExpenseCategory })[]
   advanceHome: number
   additionalAdvanceHome?: number
 }): Report {
   const summary = computeSummary({
+    homeCurrency: input.homeCurrency,
     budgets: input.budgets,
     expenses: input.expenses.map(e => ({ category: e.category, amountHome: e.amountHome })),
     advanceHome: input.advanceHome,
