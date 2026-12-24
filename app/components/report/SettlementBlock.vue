@@ -101,7 +101,11 @@ const owed = computed(() => props.summary.companyOwesEmployee > 0)
       </div>
     </dl>
 
-    <div class="bg-elevated/60 rounded-md p-3 space-y-2">
+    <!-- Nothing to convert when the budget is already in the settlement currency. -->
+    <div
+      v-if="settlementCurrency !== homeCurrency"
+      class="bg-elevated/60 rounded-md p-3 space-y-2"
+    >
       <div
         v-if="effective"
         class="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4 text-sm"
