@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
+import { mayManageAccount } from '../../../shared/domain/rbac'
 import { schema, useDb } from '../../utils/db'
 import { requireRole } from '../../utils/guard'
 import { assertMayAssignRole, userUpdateSchema } from '../../utils/user'
@@ -12,6 +13,10 @@ export default defineEventHandler(async (event) => {
 
   const [target] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1)
   if (!target) throw createError({ statusCode: 404, statusMessage: 'User not found' })
+
+  if (target.id !== actor.id && !mayManageAccount(actor.role, target.role)) {
+    throw createError({ statusCode: 403, statusMessage: 'Only a superadmin may change a privileged account' })
+  }
 
   // No locking yourself out and no self-promotion.
   if (target.id === actor.id) {
@@ -36,8 +41,18 @@ export default defineEventHandler(async (event) => {
   if (input.isActive !== undefined) patch.isActive = input.isActive
   if (input.password !== undefined) patch.passwordHash = await hashPassword(input.password)
 
+  const revokesSessions = input.password !== undefined || input.isActive === false
+
   if (Object.keys(patch).length) {
-    await db.update(schema.users).set(patch).where(eq(schema.users.id, userId))
+    const [updated] = await db.update(schema.users).set({
+      ...patch,
+      ...(revokesSessions ? { sessionVersion: sql`${schema.users.sessionVersion} + 1` } : {})
+    }).where(eq(schema.users.id, userId)).returning({ sessionVersion: schema.users.sessionVersion })
+
+    // Changing your own password signs out your other devices, not this one.
+    if (target.id === actor.id && revokesSessions && updated) {
+      await setUserSession(event, { user: actor, secure: { sessionVersion: updated.sessionVersion } })
+    }
   }
 
   return { ok: true }

@@ -7,6 +7,11 @@ declare module '#auth-utils' {
     displayName: string
     role: Role
   }
+
+  interface SecureSessionData {
+    /** Must match `users.session_version`, or the session is revoked. */
+    sessionVersion: number
+  }
 }
 
 export {}

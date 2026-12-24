@@ -13,15 +13,9 @@ export default defineEventHandler(async (event) => {
   const input = validate(tripUpdateSchema, await readBody(event))
   const db = useDb(event)
 
+  // `requireTrip` has already limited this to the owner or an admin.
   // Every permission and state check runs before the first write, so a refused
   // request can never leave the trip half-updated.
-  if (input.budgets && !can(actor.role, 'manage_budgets')) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Only an admin or superadmin may change budgets'
-    })
-  }
-
   // Closing a trip fixes the report that went to finance. Budgets and the cash
   // advance both feed that report, so neither may move once the trip is closed.
   // Reopening (status back to `active`) is the way to make a correction.

@@ -21,7 +21,6 @@ interface EditableExpense {
 
 const { user } = useUserSession()
 const canReassign = computed(() => !!user.value && can(user.value.role, 'any_trips'))
-const canEditBudgets = computed(() => !!user.value && can(user.value.role, 'manage_budgets'))
 
 const formOpen = ref(false)
 const editing = ref<EditableExpense | undefined>(undefined)
@@ -40,6 +39,18 @@ function addExpense() {
 function editExpense(expense: EditableExpense) {
   editing.value = expense
   formOpen.value = true
+}
+
+const reopening = ref(false)
+
+async function reopenTrip() {
+  reopening.value = true
+  try {
+    await $fetch(`/api/trips/${tripId.value}`, { method: 'PATCH', body: { status: 'active' } })
+    await refresh()
+  } finally {
+    reopening.value = false
+  }
 }
 
 async function closeTrip() {
@@ -66,7 +77,7 @@ const secondaryActions = computed(() => [[
     icon: 'i-lucide-pencil',
     onSelect: () => { editTripOpen.value = true }
   },
-  ...(canEditBudgets.value && !readonly.value
+  ...(!readonly.value
     ? [{
         label: 'Edit budgets',
         icon: 'i-lucide-sliders-horizontal',
@@ -74,7 +85,11 @@ const secondaryActions = computed(() => [[
       }]
     : []),
   ...(readonly.value
-    ? []
+    ? [{
+        label: 'Reopen trip',
+        icon: 'i-lucide-lock-open',
+        onSelect: reopenTrip
+      }]
     : [{
         label: 'Close trip',
         icon: 'i-lucide-check',
@@ -172,6 +187,15 @@ function dateRange(start: string, end: string) {
               @click="closeOpen = true"
             />
             <UButton
+              v-else
+              label="Reopen trip"
+              icon="i-lucide-lock-open"
+              color="neutral"
+              variant="subtle"
+              :loading="reopening"
+              @click="reopenTrip"
+            />
+            <UButton
               v-if="!readonly"
               label="Add expense"
               icon="i-lucide-plus"
@@ -198,7 +222,7 @@ function dateRange(start: string, end: string) {
           <!-- Sits next to the bars it changes; hidden on mobile, where it
                lives in the trip overflow menu instead. -->
           <UButton
-            v-if="canEditBudgets && !readonly"
+            v-if="!readonly"
             label="Edit budgets"
             icon="i-lucide-sliders-horizontal"
             size="xs"
@@ -296,7 +320,7 @@ function dateRange(start: string, end: string) {
     <UModal
       v-model:open="closeOpen"
       title="Close this trip?"
-      description="Closing locks the expenses so the report stays fixed. A superadmin can reopen it."
+      description="Closing locks the expenses so the report stays fixed. You can reopen it later to make a correction."
     >
       <template #footer>
         <div class="flex justify-end gap-2 w-full">

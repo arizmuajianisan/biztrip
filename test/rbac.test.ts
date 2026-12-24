@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { can } from '../shared/domain/rbac'
+import { can, mayManageAccount } from '../shared/domain/rbac'
 
 describe('can', () => {
   it('lets only admin and superadmin manage users', () => {
@@ -20,15 +20,27 @@ describe('can', () => {
     expect(can('user', 'any_trips')).toBe(false)
   })
 
-  it('lets only admin and superadmin edit budgets after setup', () => {
-    expect(can('superadmin', 'manage_budgets')).toBe(true)
-    expect(can('admin', 'manage_budgets')).toBe(true)
-    expect(can('user', 'manage_budgets')).toBe(false)
-  })
-
   it('gives admin the same trip reach as superadmin', () => {
-    for (const action of ['own_trips', 'any_trips', 'manage_budgets'] as const) {
+    for (const action of ['own_trips', 'any_trips'] as const) {
       expect(can('admin', action)).toBe(can('superadmin', action))
     }
+  })
+})
+
+describe('mayManageAccount', () => {
+  it('lets a superadmin manage every account', () => {
+    for (const role of ['superadmin', 'admin', 'user'] as const) {
+      expect(mayManageAccount('superadmin', role)).toBe(true)
+    }
+  })
+
+  it('keeps an admin away from privileged accounts', () => {
+    expect(mayManageAccount('admin', 'user')).toBe(true)
+    expect(mayManageAccount('admin', 'admin')).toBe(false)
+    expect(mayManageAccount('admin', 'superadmin')).toBe(false)
+  })
+
+  it('gives a plain user no account management at all', () => {
+    expect(mayManageAccount('user', 'user')).toBe(false)
   })
 })

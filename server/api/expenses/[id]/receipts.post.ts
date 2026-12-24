@@ -1,6 +1,7 @@
 import { count, eq } from 'drizzle-orm'
 import { schema, useDb } from '../../../utils/db'
 import { assertTripOpen, requireExpense } from '../../../utils/guard'
+import { assertStorageQuota } from '../../../utils/quota'
 import {
   ALLOWED_DISPLAY_TYPES,
   ALLOWED_RECEIPT_TYPES,
@@ -46,6 +47,18 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 413, statusMessage: 'FILE_TOO_LARGE' })
     }
   }
+
+  // Only display copies that will actually be stored; the rest are ignored below.
+  const storedDisplays = parts.flatMap((_, index) => {
+    const display = displays.get(index)
+    return display && ALLOWED_DISPLAY_TYPES.includes(display.type ?? '') ? [display] : []
+  })
+  if (storedDisplays.some(display => display.data.length > MAX_RECEIPT_BYTES)) {
+    throw createError({ statusCode: 413, statusMessage: 'FILE_TOO_LARGE' })
+  }
+
+  const addingBytes = [...parts, ...storedDisplays].reduce((sum, file) => sum + file.data.length, 0)
+  await assertStorageQuota(db, trip.userId, addingBytes)
 
   const bucket = useR2(event)
   const created: typeof schema.receipts.$inferSelect[] = []
