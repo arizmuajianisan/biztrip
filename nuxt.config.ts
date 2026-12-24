@@ -16,6 +16,14 @@ export default defineNuxtConfig({
   runtimeConfig: {
     dbUrl: '',
     seedToken: '',
+    // Lets anyone create an account through Google. Set with NUXT_OPEN_SIGNUP.
+    openSignup: false,
+    oauth: {
+      google: {
+        clientId: '',
+        clientSecret: ''
+      }
+    },
     public: {
       homeCurrency: 'JPY'
     }

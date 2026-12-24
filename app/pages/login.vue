@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { z } from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
+import type { GoogleRefusal } from '#shared/domain/googleSignIn'
+import { safeRedirect } from '#shared/domain/redirect'
 
 definePageMeta({ layout: 'blank' })
 useSeoMeta({ title: 'Sign in' })
@@ -13,10 +15,22 @@ const schema = z.object({
 type Schema = z.output<typeof schema>
 
 const state = reactive<Partial<Schema>>({ email: undefined, password: undefined })
-const error = ref<string | null>(null)
 const loading = ref(false)
 
 const route = useRoute()
+const redirect = computed(() => safeRedirect(route.query.redirect))
+
+const GOOGLE_ERRORS: Record<GoogleRefusal | 'google_cancelled' | 'google_failed', string> = {
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_failed: 'Google sign-in did not work. Try again.',
+  google_unverified: 'Verify your email address with Google first, then try again.',
+  google_deactivated: 'This account is deactivated. Contact the administrator.',
+  google_link_refused: 'This email already has an account that can\'t be linked to this Google account. Sign in with your password.',
+  google_no_account: 'There is no account for this email. Ask an administrator to add you.'
+}
+const error = ref<string | null>(GOOGLE_ERRORS[route.query.error as keyof typeof GOOGLE_ERRORS] ?? null)
+
+const { data: options } = await useFetch('/api/auth/options')
 const { fetch: refreshSession } = useUserSession()
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
@@ -25,8 +39,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   try {
     await $fetch('/api/auth/login', { method: 'POST', body: event.data })
     await refreshSession()
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    await navigateTo(redirect)
+    await navigateTo(redirect.value)
   } catch (e) {
     error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage
       ?? 'Could not sign in. Please try again.'
@@ -47,20 +60,43 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       </p>
     </template>
 
+    <UAlert
+      v-if="error"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      :description="error"
+      class="mb-4"
+    />
+
+    <div
+      v-if="options?.google"
+      class="space-y-4 mb-4"
+    >
+      <UButton
+        :to="`/api/auth/google?redirect=${encodeURIComponent(redirect)}`"
+        external
+        label="Continue with Google"
+        icon="i-simple-icons-google"
+        color="neutral"
+        variant="outline"
+        block
+      />
+      <p
+        v-if="options.signup"
+        class="text-sm text-muted"
+      >
+        New here? Continuing with Google creates your account.
+      </p>
+      <USeparator label="or" />
+    </div>
+
     <UForm
       :schema="schema"
       :state="state"
       class="space-y-4"
       @submit="onSubmit"
     >
-      <UAlert
-        v-if="error"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-triangle-alert"
-        :description="error"
-      />
-
       <UFormField
         label="Email"
         name="email"
@@ -93,5 +129,12 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :loading="loading"
       />
     </UForm>
+
+    <template #footer>
+      <ULink
+        to="/privacy"
+        class="text-sm text-muted underline"
+      >Privacy</ULink>
+    </template>
   </UCard>
 </template>

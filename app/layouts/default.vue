@@ -19,6 +19,11 @@ const userMenu = computed(() => [[
   }
 ], [
   {
+    label: 'Account',
+    icon: 'i-lucide-circle-user',
+    to: '/account'
+  },
+  {
     label: 'Sign out',
     icon: 'i-lucide-log-out',
     onSelect: logout

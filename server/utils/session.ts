@@ -27,3 +27,11 @@ export async function findSessionUser(
   if (!row || !row.isActive || row.sessionVersion !== (sessionVersion ?? 0)) return null
   return { id: row.id, email: row.email, displayName: row.displayName, role: row.role }
 }
+
+/** Signs an account in on this device. */
+export async function startSession(event: H3Event, account: User & { sessionVersion: number }) {
+  await setUserSession(event, {
+    user: { id: account.id, email: account.email, displayName: account.displayName, role: account.role },
+    secure: { sessionVersion: account.sessionVersion }
+  })
+}

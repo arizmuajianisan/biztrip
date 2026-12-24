@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "deploy": "nuxt build && wrangler deploy"
+    "deploy": "nuxt build && wrangler deploy",
+    "deploy:public": "nuxt build && wrangler deploy --config wrangler.public.jsonc"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.169",

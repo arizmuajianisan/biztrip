@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { schema, useDb } from '../../utils/db'
 import { assertRateLimit } from '../../utils/rateLimit'
+import { startSession } from '../../utils/session'
 import { validate } from '../../utils/validate'
 
 const body = z.object({
@@ -23,11 +24,8 @@ export default defineEventHandler(async (event) => {
   // Deactivated accounts get the same generic error, so account status never leaks.
   const invalid = () => createError({ statusCode: 401, statusMessage: 'Invalid email or password' })
   if (!user || !user.isActive) throw invalid()
-  if (!await verifyPassword(user.passwordHash, password)) throw invalid()
+  if (!user.passwordHash || !await verifyPassword(user.passwordHash, password)) throw invalid()
 
-  await setUserSession(event, {
-    user: { id: user.id, email: user.email, displayName: user.displayName, role: user.role },
-    secure: { sessionVersion: user.sessionVersion }
-  })
+  await startSession(event, user)
   return { ok: true }
 })
