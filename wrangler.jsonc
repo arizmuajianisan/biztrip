@@ -8,6 +8,11 @@
   // expense data, so only the primary workers.dev route is served.
   "workers_dev": true,
   "preview_urls": false,
+  // Anyone may create an account with Google or start a demo. A company running
+  // its own private copy should set this to "false".
+  "vars": {
+    "NUXT_OPEN_SIGNUP": "true"
+  },
   "assets": {
     "directory": "./.output/public/",
     "binding": "ASSETS"
