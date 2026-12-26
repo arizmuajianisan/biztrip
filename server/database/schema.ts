@@ -5,6 +5,7 @@ export const categoryEnum = pgEnum('expense_category', [
   'air_ticket', 'taxi_bus', 'hotel', 'train',
   'travel_procedure', 'travel_insurance', 'other', 'per_diem'
 ])
+export const categoryKindEnum = pgEnum('category_kind', ['reimbursable', 'per_diem'])
 export const tripStatusEnum = pgEnum('trip_status', ['active', 'closed'])
 export const rateSourceEnum = pgEnum('rate_source', ['api', 'manual'])
 
@@ -56,7 +57,11 @@ export const trips = pgTable('trips', {
 export const tripBudgets = pgTable('trip_budgets', {
   id: uuid('id').primaryKey().defaultRandom(),
   tripId: uuid('trip_id').notNull().references(() => trips.id, { onDelete: 'cascade' }),
-  category: categoryEnum('category').notNull(),
+  /** Unused. Dropped by 0009, which also makes the three columns below required in the database. */
+  category: categoryEnum('category'),
+  kind: categoryKindEnum('kind').notNull(),
+  name: text('name').notNull(),
+  position: integer('position').notNull(),
   amount: money('amount').notNull().default(0)
 }, t => [index('trip_budgets_trip_id_idx').on(t.tripId)])
 
@@ -69,7 +74,9 @@ export const tripCurrencies = pgTable('trip_currencies', {
 export const expenses = pgTable('expenses', {
   id: uuid('id').primaryKey().defaultRandom(),
   tripId: uuid('trip_id').notNull().references(() => trips.id, { onDelete: 'cascade' }),
-  category: categoryEnum('category').notNull(),
+  /** Unused. Dropped by 0009, which also makes `category_id` a required foreign key. */
+  category: categoryEnum('category'),
+  categoryId: uuid('category_id').notNull(),
   amount: money('amount').notNull(),
   currency: text('currency').notNull(),
   fxRateToHome: fxRate('fx_rate_to_home').notNull(),
@@ -82,7 +89,10 @@ export const expenses = pgTable('expenses', {
   sortIndex: integer('sort_index').notNull().default(0),
   note: text('note'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
-}, t => [index('expenses_trip_id_idx').on(t.tripId)])
+}, t => [
+  index('expenses_trip_id_idx').on(t.tripId),
+  index('expenses_category_id_idx').on(t.categoryId)
+])
 
 export const receipts = pgTable('receipts', {
   id: uuid('id').primaryKey().defaultRandom(),
