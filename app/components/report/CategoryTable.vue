@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CATEGORY_LABELS } from '#shared/domain/categories'
 import { formatMoney } from '#shared/domain/money'
 import type { ReportCategory } from '#shared/domain/report'
 
@@ -13,11 +12,11 @@ function formatDate(value: string) {
 <template>
   <section class="space-y-2">
     <div class="border-b border-default pb-1 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
-      <h3 class="font-medium">
-        {{ CATEGORY_LABELS[row.category] }}
+      <h3 class="font-medium min-w-0 break-words">
+        {{ row.name }}
       </h3>
       <!-- Allowance / actual / variance: a row on desktop, a tidy trio on mobile. -->
-      <div class="text-xs sm:text-sm figure flex justify-between gap-3 sm:gap-4 mt-0.5 sm:mt-0">
+      <div class="text-xs sm:text-sm figure flex justify-between gap-3 sm:gap-4 mt-0.5 sm:mt-0 sm:shrink-0">
         <span class="text-muted">
           <span class="sm:hidden block text-[0.65rem] uppercase tracking-wide">Allowance</span>
           <span class="hidden sm:inline">Allowance </span>{{ formatMoney(row.allowance, homeCurrency) }}

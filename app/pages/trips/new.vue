@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { EXPENSE_CATEGORIES } from '#shared/domain/categories'
+import { categoryNamesProblem, startingCategoryNames } from '#shared/domain/categories'
 import { COUNTRIES, SELECTABLE_CURRENCIES, currencyForCountry } from '#shared/domain/currencies'
 import { DEFAULT_HOME_CURRENCY, formatMoney, toHome } from '#shared/domain/money'
-import type { BudgetInput } from '#shared/domain/summary'
+import type { BudgetDraft } from '~/utils/budgetDraft'
 
 useSeoMeta({ title: 'New trip' })
 
 const today = new Date().toISOString().slice(0, 10)
 
-// Most people budget every trip in the same currency, so start from the last one.
+// Most people budget every trip in the same currency and categories, so start from the last one.
 const { user } = useUserSession()
 const { data: previous } = await useFetch('/api/trips', {
   query: { userId: user.value?.id },
   transform: trips => trips.slice(0, 1).map(t => ({
     homeCurrency: t.homeCurrency,
-    settlementCurrency: t.settlementCurrency
+    settlementCurrency: t.settlementCurrency,
+    categoryNames: t.categoryNames
   }))
 })
 
@@ -26,7 +27,10 @@ const settlementCurrency = ref(previous.value?.[0]?.settlementCurrency ?? 'IDR')
 const startDate = ref(today)
 const endDate = ref(today)
 const extraCurrencies = ref<string[]>([])
-const budgets = ref<BudgetInput[]>(EXPENSE_CATEGORIES.map(category => ({ category, amount: 0 })))
+const budget = ref<BudgetDraft>({
+  categories: startingCategoryNames(previous.value?.[0]?.categoryNames).map(draftCategory),
+  perDiem: 0
+})
 
 const advanceAmount = ref(0)
 const advanceCurrency = ref(homeCurrency.value)
@@ -98,6 +102,11 @@ async function submit() {
     error.value = 'The end date cannot be before the start date.'
     return
   }
+  const namesProblem = categoryNamesProblem(budget.value.categories.map(c => c.name))
+  if (namesProblem) {
+    error.value = namesProblem
+    return
+  }
   if (advanceAmount.value > 0 && effectiveAdvanceRate.value === null) {
     error.value = `No exchange rate available for ${advanceCurrency.value}. Enter one manually.`
     return
@@ -116,7 +125,7 @@ async function submit() {
         startDate: startDate.value,
         endDate: endDate.value,
         currencies: enabledCurrencies.value,
-        budgets: budgets.value,
+        budgets: budgetsBody(budget.value),
         temporaryPayment: {
           amount: advanceAmount.value,
           currency: advanceCurrency.value,
@@ -252,7 +261,7 @@ async function submit() {
           Budget
         </h2>
         <p class="text-sm text-muted">
-          What you can spend per category.
+          What you can spend per category. Rename, remove or add categories to match your form.
         </p>
       </template>
 
@@ -269,7 +278,7 @@ async function submit() {
         </UFormField>
 
         <TripBudgetForm
-          v-model="budgets"
+          v-model="budget"
           :home-currency="homeCurrency"
         />
       </div>

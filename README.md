@@ -18,11 +18,13 @@ Everything authoritative is in the trip's **budget currency**: JPY by default,
 chosen when the trip is created and fixed from then on, because every stored
 figure is converted into it.
 
-- Company budget is allocated per category. Seven categories are reimbursable:
-  Air Ticket, Taxi & Bus, Hotel Bill, Train Fee, Travel Procedure Expense,
-  Travel Insurance, Other.
-- **Per Diem** is the eighth category. It is tracked, but it is your personal
-  money and is **never** part of what you return.
+- Company budget is allocated per category, and each trip has its own list. A
+  first trip starts with Air Ticket, Taxi & Bus, Hotel Bill, Train Fee, Travel
+  Procedure Expense and Travel Insurance; later trips start with the names used on
+  the last one. Categories can be renamed, removed and added until the trip is
+  closed, but one with expenses cannot be removed.
+- **Per Diem** is always there and cannot be renamed. It is tracked, but it is your
+  personal money and is **never** part of what you return.
 - **Temporary Payment** is the cash advance you were handed, in any currency.
   An optional **Additional payment** records emergency cash given on top of it.
   Neither is a budget category — they are cash you hold, returned if unused.
@@ -72,7 +74,7 @@ reopened to make a correction.
 ## Limits
 
 Each account may hold 100 trips and 500 MB of receipts, and each trip 500
-expenses (`shared/domain/limits.ts`). Sign-in attempts and writes are also
+expenses and 20 categories besides Per Diem (`shared/domain/limits.ts`). Sign-in attempts and writes are also
 rate-limited through the bindings in `wrangler.jsonc`.
 
 ## Stack

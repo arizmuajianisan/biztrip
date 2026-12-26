@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { CATEGORY_ICONS, CATEGORY_LABELS, EXPENSE_CATEGORIES } from '#shared/domain/categories'
+import { categoryIcon, type Category } from '#shared/domain/categories'
 import { formatMoney, toHome } from '#shared/domain/money'
 
 interface ExistingExpense {
   id: string
-  category: typeof EXPENSE_CATEGORIES[number]
+  categoryId: string
   amount: number
   currency: string
   spentAt: string
@@ -15,6 +15,7 @@ const props = defineProps<{
   tripId: string
   homeCurrency: string
   currencies: string[]
+  categories: Category[]
   defaultCurrency: string
   startDate: string
   endDate: string
@@ -29,7 +30,7 @@ const today = new Date().toISOString().slice(0, 10)
 
 const amount = ref<number>(0)
 const currency = ref(props.defaultCurrency)
-const category = ref<typeof EXPENSE_CATEGORIES[number]>('other')
+const categoryId = ref<string | undefined>(undefined)
 const spentAt = ref(today)
 const note = ref('')
 const manualRate = ref<number | undefined>(undefined)
@@ -50,13 +51,13 @@ watch(open, (isOpen) => {
   if (props.expense) {
     amount.value = props.expense.amount
     currency.value = props.expense.currency
-    category.value = props.expense.category
+    categoryId.value = props.expense.categoryId
     spentAt.value = props.expense.spentAt
     note.value = props.expense.note ?? ''
   } else {
     amount.value = 0
     currency.value = props.defaultCurrency
-    category.value = 'other'
+    categoryId.value = undefined
     spentAt.value = today >= props.startDate && today <= props.endDate ? today : props.startDate
     note.value = ''
   }
@@ -94,16 +95,20 @@ const homeEquivalent = computed(() =>
 
 const outsideTripDates = computed(() => spentAt.value < props.startDate || spentAt.value > props.endDate)
 
-const categoryItems = EXPENSE_CATEGORIES.map(value => ({
-  label: CATEGORY_LABELS[value],
-  icon: CATEGORY_ICONS[value],
-  value
-}))
+const categoryItems = computed(() => props.categories.map(c => ({
+  label: c.name,
+  icon: categoryIcon(c),
+  value: c.id
+})))
 
 async function save() {
   error.value = null
   if (!amount.value || amount.value <= 0) {
     error.value = 'Enter an amount greater than zero.'
+    return
+  }
+  if (!categoryId.value) {
+    error.value = 'Choose a category.'
     return
   }
   if (effectiveRate.value === null) {
@@ -118,7 +123,7 @@ async function save() {
       await $fetch(`/api/expenses/${expenseId}`, {
         method: 'PATCH',
         body: {
-          category: category.value,
+          categoryId: categoryId.value,
           amount: amount.value,
           currency: currency.value,
           spentAt: spentAt.value,
@@ -131,7 +136,7 @@ async function save() {
         method: 'POST',
         body: {
           tripId: props.tripId,
-          category: category.value,
+          categoryId: categoryId.value,
           amount: amount.value,
           currency: currency.value,
           spentAt: spentAt.value,
@@ -199,7 +204,8 @@ async function save() {
             class="col-span-2"
           >
             <USelectMenu
-              v-model="category"
+              v-model="categoryId"
+              placeholder="Choose a category"
               :items="categoryItems"
               value-key="value"
               class="w-full"

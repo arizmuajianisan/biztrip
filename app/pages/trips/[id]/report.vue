@@ -103,7 +103,7 @@ function print() {
 
       <ReportCategoryTable
         v-for="row in data.report.reimbursable"
-        :key="row.category"
+        :key="row.id"
         :row="row"
         :home-currency="data.trip.homeCurrency"
       />

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { CATEGORY_ICONS, CATEGORY_LABELS, PER_DIEM } from '#shared/domain/categories'
+import { categoryIcon } from '#shared/domain/categories'
 import { formatMoney } from '#shared/domain/money'
 import type { CategorySummary, TripSummary } from '#shared/domain/summary'
 
 const props = defineProps<{ summary: TripSummary, homeCurrency: string }>()
 
-const reimbursable = computed(() => props.summary.perCategory.filter(r => r.category !== PER_DIEM))
-const perDiem = computed(() => props.summary.perCategory.find(r => r.category === PER_DIEM)!)
+const reimbursable = computed(() => props.summary.perCategory.filter(r => r.kind === 'reimbursable'))
+const perDiem = computed(() => props.summary.perCategory.find(r => r.kind === 'per_diem')!)
 
 function percent(row: CategorySummary) {
   if (row.allowance <= 0) return row.actual > 0 ? 100 : 0
@@ -23,17 +23,17 @@ function percent(row: CategorySummary) {
     -->
     <div
       v-for="row in reimbursable"
-      :key="row.category"
+      :key="row.id"
       class="space-y-1.5"
     >
       <div class="flex items-start gap-2 text-sm sm:items-center">
         <UIcon
-          :name="CATEGORY_ICONS[row.category]"
+          :name="categoryIcon(row)"
           class="size-4 text-muted shrink-0 mt-0.5 sm:mt-0"
         />
         <div class="flex-1 min-w-0 sm:flex sm:items-center sm:gap-2">
-          <span class="block sm:flex-1 sm:min-w-0 sm:truncate">
-            {{ CATEGORY_LABELS[row.category] }}
+          <span class="block break-words sm:flex-1 sm:min-w-0 sm:truncate">
+            {{ row.name }}
           </span>
           <span class="figure text-muted text-xs block sm:inline whitespace-nowrap">
             {{ formatMoney(row.actual, homeCurrency) }} / {{ formatMoney(row.allowance, homeCurrency) }}
@@ -60,12 +60,12 @@ function percent(row: CategorySummary) {
     <div class="space-y-1.5">
       <div class="flex items-start gap-2 text-sm">
         <UIcon
-          :name="CATEGORY_ICONS[PER_DIEM]"
+          :name="categoryIcon(perDiem)"
           class="size-4 text-primary shrink-0 mt-0.5"
         />
         <div class="flex-1 min-w-0">
           <div class="sm:flex sm:items-center sm:gap-2">
-            <span class="sm:flex-1">{{ CATEGORY_LABELS[PER_DIEM] }}</span>
+            <span class="sm:flex-1">{{ perDiem.name }}</span>
             <span class="figure text-muted text-xs block sm:inline whitespace-nowrap">
               {{ formatMoney(perDiem.actual, homeCurrency) }} / {{ formatMoney(perDiem.allowance, homeCurrency) }}
             </span>

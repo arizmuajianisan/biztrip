@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { CATEGORY_ICONS, CATEGORY_LABELS, type ExpenseCategory } from '#shared/domain/categories'
+import { categoryIcon, type Category } from '#shared/domain/categories'
 import { formatMoney } from '#shared/domain/money'
 
 interface ExpenseRow {
   id: string
-  category: ExpenseCategory
+  categoryId: string
   amount: number
   currency: string
   amountHome: number
@@ -14,9 +14,14 @@ interface ExpenseRow {
   receiptCount: number
 }
 
-const props = defineProps<{ expenses: ExpenseRow[], homeCurrency: string, readonly?: boolean }>()
+const props = defineProps<{ expenses: ExpenseRow[], categories: Category[], homeCurrency: string, readonly?: boolean }>()
 
 const emit = defineEmits<{ edit: [ExpenseRow], deleted: [], reordered: [] }>()
+
+// The two lists load separately, so a brand-new category can be missing for a moment.
+const unknownCategory: Pick<Category, 'kind' | 'name'> = { kind: 'reimbursable', name: '—' }
+const categoriesById = computed(() => new Map(props.categories.map(c => [c.id, c])))
+const categoryOf = (expense: ExpenseRow) => categoriesById.value.get(expense.categoryId) ?? unknownCategory
 
 /*
  * The list runs newest day first, and each day reads in journey order, so a
@@ -92,7 +97,7 @@ function formatDate(value: string) {
             variant="ghost"
             size="xs"
             :disabled="!canMove(index, 'up') || moving === expense.id"
-            :aria-label="`Move ${CATEGORY_LABELS[expense.category]} earlier in the day`"
+            :aria-label="`Move ${categoryOf(expense).name} earlier in the day`"
             @click="move(expense, 'up')"
           />
           <UButton
@@ -101,19 +106,19 @@ function formatDate(value: string) {
             variant="ghost"
             size="xs"
             :disabled="!canMove(index, 'down') || moving === expense.id"
-            :aria-label="`Move ${CATEGORY_LABELS[expense.category]} later in the day`"
+            :aria-label="`Move ${categoryOf(expense).name} later in the day`"
             @click="move(expense, 'down')"
           />
         </div>
 
         <UIcon
-          :name="CATEGORY_ICONS[expense.category]"
+          :name="categoryIcon(categoryOf(expense))"
           class="size-4 text-muted shrink-0"
         />
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-sm">{{ CATEGORY_LABELS[expense.category] }}</span>
+            <span class="text-sm min-w-0 break-words">{{ categoryOf(expense).name }}</span>
             <UBadge
               v-if="expense.receiptCount"
               :label="`${expense.receiptCount}`"

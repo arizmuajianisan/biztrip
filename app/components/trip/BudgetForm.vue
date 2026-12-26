@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import {
-  CATEGORY_ICONS,
-  CATEGORY_LABELS,
-  PER_DIEM,
-  REIMBURSABLE_CATEGORIES
-} from '#shared/domain/categories'
+import { MAX_CATEGORY_NAME_LENGTH, PER_DIEM_NAME, categoryIcon } from '#shared/domain/categories'
+import { MAX_CATEGORIES_PER_TRIP } from '#shared/domain/limits'
 import { decimalsFor, formatMoney, roundMoney } from '#shared/domain/money'
-import type { BudgetInput } from '#shared/domain/summary'
+import type { BudgetDraft } from '~/utils/budgetDraft'
 
 const props = defineProps<{ homeCurrency: string }>()
 
-const model = defineModel<BudgetInput[]>({ required: true })
+const model = defineModel<BudgetDraft>({ required: true })
 
 // The +/- buttons only; any exact amount can still be typed.
 const step = computed(() => decimalsFor(props.homeCurrency) === 0 ? 1000 : 10)
@@ -20,68 +16,110 @@ const formatOptions = computed(() => ({
   maximumFractionDigits: decimalsFor(props.homeCurrency)
 }))
 
-function amountFor(category: string) {
-  return model.value.find(b => b.category === category)?.amount ?? 0
+const isFull = computed(() => model.value.categories.length >= MAX_CATEGORIES_PER_TRIP)
+const addedKey = ref<number | null>(null)
+
+function addCategory() {
+  const row = draftCategory()
+  addedKey.value = row.key
+  model.value.categories.push(row)
 }
 
-function setAmount(category: string, amount: number | undefined) {
-  const next = model.value.filter(b => b.category !== category)
-  next.push({ category: category as BudgetInput['category'], amount: amount ?? 0 })
-  model.value = next
+function removeCategory(key: number) {
+  model.value.categories = model.value.categories.filter(c => c.key !== key)
 }
 
 const reimbursableTotal = computed(() =>
-  roundMoney(REIMBURSABLE_CATEGORIES.reduce((sum, c) => sum + amountFor(c), 0), props.homeCurrency))
-const perDiemTotal = computed(() => roundMoney(amountFor(PER_DIEM), props.homeCurrency))
+  roundMoney(model.value.categories.reduce((sum, c) => sum + c.amount, 0), props.homeCurrency))
+const perDiemTotal = computed(() => roundMoney(model.value.perDiem, props.homeCurrency))
 const grandTotal = computed(() => roundMoney(reimbursableTotal.value + perDiemTotal.value, props.homeCurrency))
 </script>
 
 <template>
   <div class="space-y-3">
     <div
-      v-for="category in REIMBURSABLE_CATEGORIES"
-      :key="category"
+      v-for="row in model.categories"
+      :key="row.key"
       class="flex items-center gap-2 sm:gap-3"
     >
       <UIcon
-        :name="CATEGORY_ICONS[category]"
+        :name="categoryIcon({ kind: 'reimbursable', name: row.name })"
         class="size-4 text-muted shrink-0"
       />
-      <span class="text-sm flex-1 min-w-0 truncate">{{ CATEGORY_LABELS[category] }}</span>
+      <UInput
+        v-model="row.name"
+        :maxlength="MAX_CATEGORY_NAME_LENGTH"
+        :autofocus="row.key === addedKey"
+        aria-label="Category name"
+        placeholder="Category name"
+        class="flex-1 min-w-0"
+      />
       <UInputNumber
-        :model-value="amountFor(category)"
+        :model-value="row.amount"
         :min="0"
         :step="step"
         :step-snapping="false"
         :format-options="formatOptions"
+        :aria-label="`Budget for ${row.name || 'this category'}`"
         class="w-32 sm:w-44 shrink-0"
-        @update:model-value="setAmount(category, $event)"
+        @update:model-value="row.amount = $event ?? 0"
+      />
+      <UButton
+        icon="i-lucide-trash-2"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        aria-label="Remove category"
+        class="shrink-0"
+        :disabled="row.inUse"
+        @click="removeCategory(row.key)"
       />
     </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <UButton
+        label="Add category"
+        icon="i-lucide-plus"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :disabled="isFull"
+        @click="addCategory"
+      />
+      <span class="text-xs text-muted figure">{{ model.categories.length }} of {{ MAX_CATEGORIES_PER_TRIP }}</span>
+    </div>
+    <!-- Spelled out because tooltips do not open on a phone. -->
+    <p
+      v-if="model.categories.some(c => c.inUse)"
+      class="text-xs text-muted"
+    >
+      Categories with expenses can't be removed.
+    </p>
 
     <USeparator />
 
     <div class="flex items-center gap-2 sm:gap-3">
       <UIcon
-        :name="CATEGORY_ICONS[PER_DIEM]"
+        :name="categoryIcon({ kind: 'per_diem', name: PER_DIEM_NAME })"
         class="size-4 text-primary shrink-0"
       />
       <div class="flex-1 min-w-0">
         <div class="text-sm">
-          {{ CATEGORY_LABELS[PER_DIEM] }}
+          {{ PER_DIEM_NAME }}
         </div>
         <div class="text-xs text-muted">
           Your personal budget — not returned to the company
         </div>
       </div>
       <UInputNumber
-        :model-value="amountFor(PER_DIEM)"
+        :model-value="model.perDiem"
         :min="0"
         :step="step"
         :step-snapping="false"
         :format-options="formatOptions"
+        aria-label="Budget for Per Diem"
         class="w-32 sm:w-44 shrink-0"
-        @update:model-value="setAmount(PER_DIEM, $event)"
+        @update:model-value="model.perDiem = $event ?? 0"
       />
     </div>
 
