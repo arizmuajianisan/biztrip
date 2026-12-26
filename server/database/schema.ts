@@ -1,10 +1,7 @@
-import { boolean, date, index, integer, numeric, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, date, index, integer, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const roleEnum = pgEnum('user_role', ['superadmin', 'admin', 'user'])
-export const categoryEnum = pgEnum('expense_category', [
-  'air_ticket', 'taxi_bus', 'hotel', 'train',
-  'travel_procedure', 'travel_insurance', 'other', 'per_diem'
-])
 export const categoryKindEnum = pgEnum('category_kind', ['reimbursable', 'per_diem'])
 export const tripStatusEnum = pgEnum('trip_status', ['active', 'closed'])
 export const rateSourceEnum = pgEnum('rate_source', ['api', 'manual'])
@@ -54,16 +51,18 @@ export const trips = pgTable('trips', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [index('trips_user_id_idx').on(t.userId)])
 
+/** A trip's categories and what each may cost. Expenses point at these rows. */
 export const tripBudgets = pgTable('trip_budgets', {
   id: uuid('id').primaryKey().defaultRandom(),
   tripId: uuid('trip_id').notNull().references(() => trips.id, { onDelete: 'cascade' }),
-  /** Unused. Dropped by 0009, which also makes the three columns below required in the database. */
-  category: categoryEnum('category'),
   kind: categoryKindEnum('kind').notNull(),
   name: text('name').notNull(),
   position: integer('position').notNull(),
   amount: money('amount').notNull().default(0)
-}, t => [index('trip_budgets_trip_id_idx').on(t.tripId)])
+}, t => [
+  index('trip_budgets_trip_id_idx').on(t.tripId),
+  uniqueIndex('trip_budgets_per_diem_idx').on(t.tripId).where(sql`${t.kind} = 'per_diem'`)
+])
 
 export const tripCurrencies = pgTable('trip_currencies', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -74,9 +73,9 @@ export const tripCurrencies = pgTable('trip_currencies', {
 export const expenses = pgTable('expenses', {
   id: uuid('id').primaryKey().defaultRandom(),
   tripId: uuid('trip_id').notNull().references(() => trips.id, { onDelete: 'cascade' }),
-  /** Unused. Dropped by 0009, which also makes `category_id` a required foreign key. */
-  category: categoryEnum('category'),
-  categoryId: uuid('category_id').notNull(),
+  // No `onDelete`: a category in use cannot be deleted on its own, while deleting
+  // the whole trip still can, because the check waits until both are gone.
+  categoryId: uuid('category_id').notNull().references(() => tripBudgets.id),
   amount: money('amount').notNull(),
   currency: text('currency').notNull(),
   fxRateToHome: fxRate('fx_rate_to_home').notNull(),
