@@ -10,7 +10,8 @@ async function migrate(db: PGlite, from: number, to: number) {
   for (let n = from; n <= to; n++) {
     const file = files.find(f => f.startsWith(String(n).padStart(4, '0')))
     if (!file) throw new Error(`No migration ${n}`)
-    await db.exec(readFileSync(new URL(file, DIR), 'utf8'))
+    // In a transaction, like drizzle-kit does.
+    await db.transaction(tx => tx.exec(readFileSync(new URL(file, DIR), 'utf8')))
   }
 }
 
@@ -121,5 +122,79 @@ describe('0008 custom categories', () => {
     const [row] = await rows('SELECT category_id FROM expenses WHERE note = \'full hotel\'')
     await db.exec('ROLLBACK')
     expect(row).toEqual({ category_id: null })
+  })
+})
+
+describe('0009 drop category enum', () => {
+  const OLD_NEW = '00000000-0000-4000-8000-000000000004'
+  const NEW_NEW = '00000000-0000-4000-8000-000000000005'
+  const MEALS = '00000000-0000-4000-8000-0000000000a1'
+
+  const tripTotals = async () => ({
+    budgets: await rows('SELECT trip_id, sum(amount) AS total FROM trip_budgets GROUP BY 1 ORDER BY 1'),
+    expenses: await rows('SELECT trip_id, sum(amount_home) AS total FROM expenses GROUP BY 1 ORDER BY 1')
+  })
+  const categoryOfExpense = async (note: string) => (await rows<{ name: string }>(
+    `SELECT b.name FROM expenses e JOIN trip_budgets b ON b.id = e.category_id AND b.trip_id = e.trip_id
+     WHERE e.note = $1`, [note]))[0]?.name
+
+  let before: Awaited<ReturnType<typeof tripTotals>>
+
+  beforeAll(async () => {
+    // The old code, still live after 0008: saves budgets by replacing the rows, adds a trip, edits an expense.
+    await db.query('DELETE FROM trip_budgets WHERE trip_id = $1', [FULL])
+    for (const category of OLD_CATEGORIES) await addOldBudget(FULL, category, 500)
+    await addTrip(OLD_NEW)
+    for (const category of OLD_CATEGORIES) await addOldBudget(OLD_NEW, category, 10)
+    await addOldExpense(OLD_NEW, 'other', 5, 'old code other')
+    await db.query('UPDATE expenses SET category = \'train\' WHERE note = \'full hotel\'')
+
+    // The new code: never writes the old column.
+    await addTrip(NEW_NEW)
+    await db.query(
+      `INSERT INTO trip_budgets (id, trip_id, kind, name, position, amount) VALUES
+       ($1, $2, 'reimbursable', 'Meals', 0, 90), (gen_random_uuid(), $2, 'per_diem', 'Per Diem', 1, 20)`, [MEALS, NEW_NEW])
+    await db.query(
+      `INSERT INTO expenses (trip_id, category_id, amount, currency, fx_rate_to_home, amount_home, spent_at, note)
+       VALUES ($1, $2, 60, 'JPY', 1, 60, '2026-01-02', 'new code meals')`, [NEW_NEW, MEALS])
+    await db.query('UPDATE trip_budgets SET name = \'Rooms\' WHERE trip_id = $1 AND category = \'hotel\'', [DUPES])
+
+    before = await tripTotals()
+    await migrate(db, 9, 9)
+  }, 60_000)
+
+  it('links what the old code wrote after 0008', async () => {
+    expect(await categoryOfExpense('old code other')).toBe('Other')
+    expect(await categoryOfExpense('full hotel')).toBe('Train Fee')
+    expect(await categoryOfExpense('full per diem')).toBe('Per Diem')
+  })
+
+  it('keeps what the new code wrote', async () => {
+    expect(await categoryOfExpense('new code meals')).toBe('Meals')
+    expect(await categoryOfExpense('dupes hotel')).toBe('Rooms')
+    expect((await categoriesOf(NEW_NEW)).map(c => c.name)).toEqual(['Meals', 'Per Diem'])
+  })
+
+  it('changes no total', async () => {
+    expect(await tripTotals()).toEqual(before)
+  })
+
+  it('refuses to delete a category with expenses', async () => {
+    await expect(db.query('DELETE FROM trip_budgets WHERE id = $1', [MEALS])).rejects.toMatchObject({ code: '23503' })
+  })
+
+  it('refuses a second per diem on one trip', async () => {
+    await expect(db.query(
+      'INSERT INTO trip_budgets (trip_id, kind, name, position) VALUES ($1, \'per_diem\', \'Per Diem\', 9)', [NEW_NEW]
+    )).rejects.toMatchObject({ code: '23505' })
+  })
+
+  it('still lets a trip, and then a user, be deleted with everything in them', async () => {
+    await db.query('DELETE FROM trips WHERE id = $1', [NEW_NEW])
+    expect(await rows('SELECT 1 FROM trip_budgets WHERE trip_id = $1', [NEW_NEW])).toEqual([])
+    await db.query('DELETE FROM users WHERE id = $1', [USER])
+    for (const table of ['trips', 'trip_budgets', 'expenses']) {
+      expect(await rows(`SELECT 1 FROM ${table}`)).toEqual([])
+    }
   })
 })
