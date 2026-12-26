@@ -301,6 +301,7 @@ async function submit() {
             :min="0"
             :step-snapping="false"
             class="w-full"
+            @mousedown="selectOnClick"
           />
         </UFormField>
 
@@ -338,6 +339,7 @@ async function submit() {
             :min="0"
             :step-snapping="false"
             class="w-full"
+            @mousedown="selectOnClick"
           />
         </UFormField>
 

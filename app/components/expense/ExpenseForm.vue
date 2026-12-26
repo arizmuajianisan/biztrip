@@ -188,6 +188,7 @@ async function save() {
               :min="0"
               :step-snapping="false"
               class="w-full"
+              @mousedown="selectOnClick"
             />
           </UFormField>
 
