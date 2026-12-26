@@ -65,9 +65,10 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
+/* Replaces px-4 rather than adding to it, so it has to keep the 1rem gutter itself. */
 @utility inset-x-safe {
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }
 
 @media print {
