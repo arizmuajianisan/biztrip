@@ -37,10 +37,11 @@ const grandTotal = computed(() => roundMoney(reimbursableTotal.value + perDiemTo
 
 <template>
   <div class="space-y-3">
+    <!-- On a phone the amount drops to its own line, or longer names would be cut off. -->
     <div
       v-for="row in model.categories"
       :key="row.key"
-      class="flex items-center gap-2 sm:gap-3"
+      class="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3"
     >
       <UIcon
         :name="categoryIcon({ kind: 'reimbursable', name: row.name })"
@@ -61,7 +62,7 @@ const grandTotal = computed(() => roundMoney(reimbursableTotal.value + perDiemTo
         :step-snapping="false"
         :format-options="formatOptions"
         :aria-label="`Budget for ${row.name || 'this category'}`"
-        class="w-32 sm:w-44 shrink-0"
+        class="order-1 ml-6 w-full sm:order-none sm:ml-0 sm:w-44 sm:shrink-0"
         @update:model-value="row.amount = $event ?? 0"
       />
       <UButton
@@ -118,7 +119,7 @@ const grandTotal = computed(() => roundMoney(reimbursableTotal.value + perDiemTo
         :step-snapping="false"
         :format-options="formatOptions"
         aria-label="Budget for Per Diem"
-        class="w-32 sm:w-44 shrink-0"
+        class="w-32 sm:w-44 sm:mr-10 shrink-0"
         @update:model-value="model.perDiem = $event ?? 0"
       />
     </div>
