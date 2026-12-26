@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { computeSummary } from '../../../../shared/domain/summary'
+import { loadCategories } from '../../../utils/budget'
 import { schema, useDb } from '../../../utils/db'
 import { requireTrip } from '../../../utils/guard'
 
@@ -9,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb(event)
 
   const [budgets, expenses] = await Promise.all([
-    db.select().from(schema.tripBudgets).where(eq(schema.tripBudgets.tripId, tripId)),
+    loadCategories(db, tripId),
     db.select().from(schema.expenses).where(eq(schema.expenses.tripId, tripId))
   ])
 
@@ -17,8 +18,8 @@ export default defineEventHandler(async (event) => {
     trip,
     summary: computeSummary({
       homeCurrency: trip.homeCurrency,
-      budgets: budgets.map(b => ({ category: b.category, amount: b.amount })),
-      expenses: expenses.map(e => ({ category: e.category, amountHome: e.amountHome })),
+      budgets,
+      expenses,
       advanceHome: trip.temporaryPaymentAmountHome,
       additionalAdvanceHome: trip.additionalPaymentAmountHome
     })

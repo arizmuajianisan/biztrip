@@ -1,10 +1,14 @@
-import { eq } from 'drizzle-orm'
-import { EXPENSE_CATEGORIES } from '../../../../shared/domain/categories'
+import { and, count, eq, inArray } from 'drizzle-orm'
+import { planCategoryChanges, type CategoryInput } from '../../../../shared/domain/categories'
+import { isStillReferenced, loadCategories } from '../../../utils/budget'
 import { schema, useDb } from '../../../utils/db'
 import { can } from '../../../../shared/domain/rbac'
 import { requireTrip, requireUser } from '../../../utils/guard'
 import { freezePayment, normalizeCurrencies, tripUpdateSchema } from '../../../utils/trip'
 import { validate } from '../../../utils/validate'
+
+const inUse = () =>
+  createError({ statusCode: 409, statusMessage: 'A category with expenses cannot be removed' })
 
 export default defineEventHandler(async (event) => {
   const tripId = getRouterParam(event, 'id')!
@@ -26,6 +30,8 @@ export default defineEventHandler(async (event) => {
   if (closed && (input.temporaryPayment || input.additionalPayment)) {
     throw createError({ statusCode: 409, statusMessage: 'Reopen the trip to change the cash advance' })
   }
+
+  const budgetChanges = input.budgets ? await planBudgetChanges(input.budgets.categories) : null
 
   const patch: Partial<typeof schema.trips.$inferInsert> = {}
   if (input.name !== undefined) patch.name = input.name
@@ -98,13 +104,25 @@ export default defineEventHandler(async (event) => {
     await db.update(schema.trips).set(patch).where(eq(schema.trips.id, tripId))
   }
 
-  if (input.budgets) {
-    const amountFor = (category: typeof EXPENSE_CATEGORIES[number]) =>
-      input.budgets!.find(b => b.category === category)?.amount ?? 0
-    await db.delete(schema.tripBudgets).where(eq(schema.tripBudgets.tripId, tripId))
-    await db.insert(schema.tripBudgets).values(
-      EXPENSE_CATEGORIES.map(category => ({ tripId, category, amount: amountFor(category) }))
-    )
+  if (input.budgets && budgetChanges) {
+    const { insert, update, removeIds } = budgetChanges
+    const { tripBudgets } = schema
+    // Rows are changed in place because expenses point at them. A batch is atomic.
+    try {
+      await db.batch([
+        db.update(tripBudgets).set({ amount: input.budgets.perDiem })
+          .where(and(eq(tripBudgets.tripId, tripId), eq(tripBudgets.kind, 'per_diem'))),
+        ...update.map(({ id, ...row }) => db.update(tripBudgets).set(row).where(eq(tripBudgets.id, id))),
+        ...(insert.length
+          ? [db.insert(tripBudgets).values(insert.map(row => ({ tripId, kind: 'reimbursable' as const, ...row })))]
+          : []),
+        ...(removeIds.length ? [db.delete(tripBudgets).where(inArray(tripBudgets.id, removeIds))] : [])
+      ])
+    } catch (error) {
+      // An expense was added to a removed category in the meantime.
+      if (isStillReferenced(error)) throw inUse()
+      throw error
+    }
   }
 
   if (input.currencies) {
@@ -119,4 +137,22 @@ export default defineEventHandler(async (event) => {
   }
 
   return { ok: true }
+
+  async function planBudgetChanges(next: CategoryInput[]) {
+    const [categories, used] = await Promise.all([
+      loadCategories(db, tripId),
+      db.select({ id: schema.expenses.categoryId, total: count() })
+        .from(schema.expenses)
+        .where(eq(schema.expenses.tripId, tripId))
+        .groupBy(schema.expenses.categoryId)
+    ])
+    const counts = new Map(used.map(u => [u.id, u.total]))
+    const changes = planCategoryChanges(
+      categories.filter(c => c.kind === 'reimbursable').map(c => ({ id: c.id, expenseCount: counts.get(c.id) ?? 0 })),
+      next
+    )
+    if (!('error' in changes)) return changes
+    if (changes.error === 'in_use') throw inUse()
+    throw createError({ statusCode: 400, statusMessage: 'The categories changed. Reload and try again' })
+  }
 })

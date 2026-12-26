@@ -1,15 +1,10 @@
 import { z } from 'zod'
-import { EXPENSE_CATEGORIES } from '../../shared/domain/categories'
 import { toHome } from '../../shared/domain/money'
+import { budgetsSchema } from './budget'
 import { fetchRate } from './fx'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
 const currency = z.string().regex(/^[A-Z]{3}$/, 'Expected a 3-letter currency code')
-
-export const budgetInputSchema = z.object({
-  category: z.enum(EXPENSE_CATEGORIES),
-  amount: z.number().min(0).max(1_000_000_000)
-})
 
 export const tripCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -21,7 +16,7 @@ export const tripCreateSchema = z.object({
   startDate: isoDate,
   endDate: isoDate,
   currencies: z.array(currency).min(1).max(20),
-  budgets: z.array(budgetInputSchema).max(EXPENSE_CATEGORIES.length),
+  budgets: budgetsSchema,
   temporaryPayment: z.object({
     amount: z.number().min(0).max(1_000_000_000),
     currency,
@@ -46,7 +41,7 @@ export const tripUpdateSchema = z.object({
   startDate: isoDate.optional(),
   endDate: isoDate.optional(),
   currencies: z.array(currency).min(1).max(20).optional(),
-  budgets: z.array(budgetInputSchema).max(EXPENSE_CATEGORIES.length).optional(),
+  budgets: budgetsSchema.optional(),
   temporaryPayment: z.object({
     amount: z.number().min(0).max(1_000_000_000),
     currency,

@@ -2,6 +2,7 @@ import { desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { can } from '../../../shared/domain/rbac'
 import { computeSummary } from '../../../shared/domain/summary'
+import { categoryOrder } from '../../utils/budget'
 import { schema, useDb } from '../../utils/db'
 import { requireRole } from '../../utils/guard'
 import { validate } from '../../utils/validate'
@@ -28,14 +29,17 @@ export default defineEventHandler(async (event) => {
 
   const tripIds = rows.map(r => r.trip.id)
   const [budgets, expenses] = await Promise.all([
-    db.select().from(schema.tripBudgets).where(inArray(schema.tripBudgets.tripId, tripIds)),
+    db.select().from(schema.tripBudgets)
+      .where(inArray(schema.tripBudgets.tripId, tripIds))
+      .orderBy(...categoryOrder),
     db.select().from(schema.expenses).where(inArray(schema.expenses.tripId, tripIds))
   ])
 
   return rows.map(({ trip, ownerName, ownerEmail }) => {
+    const categories = budgets.filter(b => b.tripId === trip.id)
     const summary = computeSummary({
       homeCurrency: trip.homeCurrency,
-      budgets: budgets.filter(b => b.tripId === trip.id),
+      budgets: categories,
       expenses: expenses.filter(e => e.tripId === trip.id),
       advanceHome: trip.temporaryPaymentAmountHome,
       additionalAdvanceHome: trip.additionalPaymentAmountHome
@@ -44,6 +48,7 @@ export default defineEventHandler(async (event) => {
       ...trip,
       ownerName,
       ownerEmail,
+      categoryNames: categories.filter(c => c.kind === 'reimbursable').map(c => c.name),
       reimbursableActual: summary.reimbursableActual,
       reimbursableAllowance: summary.reimbursableAllowance,
       budgetRemaining: summary.budgetRemaining,

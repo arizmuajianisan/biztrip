@@ -1,6 +1,5 @@
 import { and, eq, max } from 'drizzle-orm'
 import { z } from 'zod'
-import { EXPENSE_CATEGORIES } from '../../shared/domain/categories'
 import type { useDb } from './db'
 import { schema } from './db'
 import { fetchRate } from './fx'
@@ -10,7 +9,7 @@ const currency = z.string().regex(/^[A-Z]{3}$/, 'Expected a 3-letter currency co
 
 export const expenseCreateSchema = z.object({
   tripId: z.string().uuid(),
-  category: z.enum(EXPENSE_CATEGORIES),
+  categoryId: z.string().uuid(),
   amount: z.number().positive().max(1_000_000_000),
   currency,
   spentAt: isoDate,
@@ -19,7 +18,7 @@ export const expenseCreateSchema = z.object({
 })
 
 export const expenseUpdateSchema = z.object({
-  category: z.enum(EXPENSE_CATEGORIES).optional(),
+  categoryId: z.string().uuid().optional(),
   amount: z.number().positive().max(1_000_000_000).optional(),
   currency: currency.optional(),
   spentAt: isoDate.optional(),
