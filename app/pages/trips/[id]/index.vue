@@ -118,7 +118,7 @@ function dateRange(start: string, end: string) {
   >
     <div>
       <UButton
-        to="/"
+        to="/trips"
         label="Trips"
         icon="i-lucide-arrow-left"
         color="neutral"

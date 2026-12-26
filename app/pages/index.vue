@@ -1,176 +1,182 @@
 <script setup lang="ts">
-import { countryName } from '#shared/domain/currencies'
-import { formatMoney } from '#shared/domain/money'
-import { can } from '#shared/domain/rbac'
+definePageMeta({ layout: false })
 
-useSeoMeta({ title: 'Trips' })
+const { data: options } = await useFetch('/api/auth/options')
 
-const { user } = useUserSession()
-const seesEveryone = computed(() => !!user.value && can(user.value.role, 'any_trips'))
+const url = useRequestURL()
+const headline = 'Finish the trip with your expense report already done'
+const description = 'BizTrip tracks business trip expenses in any currency, keeps the receipts, and works out what you return to your company.'
 
-// Superadmins can narrow the all-users view to one owner.
-const ownerFilter = ref<string | undefined>(undefined)
-
-const { data: trips, status } = await useFetch('/api/trips', {
-  query: { userId: ownerFilter },
-  default: () => []
+useSeoMeta({
+  title: 'BizTrip',
+  description,
+  ogTitle: `BizTrip: ${headline}`,
+  ogDescription: description,
+  ogType: 'website',
+  ogUrl: `${url.origin}/`,
+  ogImage: `${url.origin}/icon-512.png`,
+  twitterCard: 'summary',
+  // The rest of the site stays out of search engines, as does a private copy.
+  robots: () => options.value?.signup ? 'index, follow' : 'noindex, nofollow'
 })
 
-const { data: owners, execute: loadOwners } = await useFetch('/api/users', {
-  immediate: false,
-  default: () => [] as { id: string, displayName: string, email: string }[]
-})
+const stages = [
+  {
+    title: 'Before you leave',
+    text: 'Enter the budget your company gave you for flights, hotel, transport and the rest, plus the cash advance you received.'
+  },
+  {
+    title: 'While you travel',
+    text: 'Add each expense as you pay, in the currency you paid with, and take a photo of the receipt. You always see what is left in each category.'
+  },
+  {
+    title: 'When you get back',
+    text: 'Open the report, print it or save it as a PDF, and send it to finance. The settlement is already worked out.'
+  }
+]
 
-onMounted(() => {
-  if (seesEveryone.value) loadOwners()
-})
-
-const ownerItems = computed(() => [
-  { label: 'All users', value: undefined as string | undefined },
-  ...owners.value.map(o => ({ label: `${o.displayName} (${o.email})`, value: o.id as string | undefined }))
-])
-
-function dateRange(start: string, end: string) {
-  const fmt = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  return start === end ? fmt(start) : `${fmt(start)} – ${fmt(end)}`
-}
+const details = [
+  {
+    title: 'Exchange rates that stay put',
+    text: 'Each expense keeps the rate from the day you paid, so your totals don\'t change later. If no rate is published for a currency, you can enter one yourself.'
+  },
+  {
+    title: 'Per diem kept separate',
+    text: 'Your daily allowance is yours to keep, spent or not. BizTrip tracks it, but never counts it as money to return.'
+  },
+  {
+    title: 'Receipts next to their expenses',
+    text: 'Photos are attached to the expense they belong to and printed at the end of the report, so finance doesn\'t have to ask.'
+  },
+  {
+    title: 'A copy for finance, a copy for you',
+    text: 'The company report hides what you spent your per diem on. Turn it on when you want the full picture for yourself.'
+  }
+]
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="space-y-3 sm:space-y-0 sm:flex sm:items-start sm:justify-between sm:gap-4">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">
-            Trips
-          </h1>
-          <p class="text-muted text-sm">
-            {{ seesEveryone ? 'Every trip across all users.' : 'Your business trips and their budgets.' }}
-          </p>
-        </div>
-        <!-- Icon-only on mobile; the heading already says what this page is. -->
+  <div class="min-h-screen flex flex-col">
+    <div class="bg-green-900 text-white">
+      <header class="max-w-5xl w-full mx-auto h-16 flex items-center justify-between inset-x-safe">
+        <AppLogo wordmark-class="text-white" />
         <UButton
-          to="/trips/new"
-          icon="i-lucide-plus"
-          aria-label="New trip"
-          class="sm:hidden shrink-0"
+          to="/login"
+          label="Sign in"
+          color="neutral"
+          variant="ghost"
+          class="text-white hover:bg-white/10 active:bg-white/15 focus-visible:ring-white"
         />
-      </div>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <USelectMenu
-          v-if="seesEveryone"
-          v-model="ownerFilter"
-          :items="ownerItems"
-          value-key="value"
-          placeholder="All users"
-          class="w-full sm:w-56"
-        />
-        <UButton
-          to="/trips/new"
-          label="New trip"
-          icon="i-lucide-plus"
-          class="hidden sm:inline-flex"
-        />
-      </div>
+      </header>
     </div>
 
-    <div
-      v-if="status === 'pending'"
-      class="space-y-3"
-    >
-      <USkeleton class="h-24 w-full" />
-      <USkeleton class="h-24 w-full" />
-    </div>
-
-    <UCard v-else-if="!trips.length">
-      <div class="text-center py-10 space-y-3">
-        <UIcon
-          name="i-lucide-luggage"
-          class="size-10 text-muted mx-auto"
-        />
-        <div>
-          <p class="font-medium">
-            No trips yet
-          </p>
-          <p class="text-sm text-muted">
-            Create your first trip to start logging expenses.
-          </p>
-        </div>
-        <UButton
-          to="/trips/new"
-          label="Create your first trip"
-          icon="i-lucide-plus"
-        />
-      </div>
-    </UCard>
-
-    <div
-      v-else
-      class="space-y-3"
-    >
-      <ULink
-        v-for="trip in trips"
-        :key="trip.id"
-        :to="`/trips/${trip.id}`"
-        class="block"
-      >
-        <UCard
-          class="transition-colors hover:border-primary/40"
-          :ui="{ body: 'sm:flex sm:items-center sm:gap-6' }"
-        >
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-medium truncate">{{ trip.name }}</span>
-              <UBadge
-                v-if="trip.status === 'closed'"
-                label="Closed"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-              />
-              <UBadge
-                v-if="trip.isOverBudget"
-                label="Over budget"
-                color="error"
-                variant="subtle"
-                size="sm"
-              />
-            </div>
-            <p class="text-sm text-muted">
-              {{ countryName(trip.destinationCountry) }} · {{ dateRange(trip.startDate, trip.endDate) }}
+    <main class="flex-1">
+      <!-- The green stops partway down the receipt, so the paper hangs over the edge. -->
+      <section class="hero">
+        <div class="max-w-5xl mx-auto inset-x-safe pt-10 sm:pt-16 grid gap-12 lg:grid-cols-[1fr_26rem] lg:gap-16 items-start">
+          <div class="space-y-6 lg:pt-10">
+            <h1 class="text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1] text-balance text-white">
+              {{ headline }}
+            </h1>
+            <p class="text-lg text-green-100 max-w-[34rem] text-pretty">
+              Log what you spend as you go, in any currency. BizTrip keeps the receipts and works out
+              exactly what goes back to your company.
             </p>
-            <p
-              v-if="seesEveryone"
-              class="text-xs text-dimmed mt-0.5"
-            >
-              {{ trip.ownerName }} ({{ trip.ownerEmail }})
-            </p>
+            <LandingActions
+              :options="options"
+              on-dark
+            />
           </div>
+          <LandingReceipt class="mx-auto lg:mx-0" />
+        </div>
+      </section>
 
-          <!-- Mobile: label left, figures right, separated by a hairline rule. -->
-          <div
-            class="mt-3 pt-2.5 border-t border-default flex items-baseline justify-between gap-3
-                      sm:mt-0 sm:pt-0 sm:border-0 sm:block sm:text-right sm:shrink-0"
+      <section class="max-w-5xl mx-auto inset-x-safe pt-20 sm:pt-24">
+        <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-balance text-highlighted">
+          Three moments, instead of one long evening with a pile of receipts
+        </h2>
+        <ol class="mt-10 grid gap-8 sm:grid-cols-3 sm:gap-10">
+          <li
+            v-for="stage in stages"
+            :key="stage.title"
+            class="space-y-2 border-t-2 border-primary pt-4"
           >
-            <p class="text-xs text-muted uppercase tracking-wide">
-              Budget remaining
+            <h3 class="font-semibold text-lg text-highlighted">
+              {{ stage.title }}
+            </h3>
+            <p class="text-pretty">
+              {{ stage.text }}
             </p>
-            <div>
-              <p
-                class="text-lg font-semibold figure whitespace-nowrap"
-                :class="trip.isOverBudget ? 'text-error' : 'text-highlighted'"
-              >
-                {{ formatMoney(trip.budgetRemaining, trip.homeCurrency) }}
-              </p>
-              <p class="text-xs text-muted figure whitespace-nowrap">
-                {{ formatMoney(trip.reimbursableActual, trip.homeCurrency) }} of
-                {{ formatMoney(trip.reimbursableAllowance, trip.homeCurrency) }}
-              </p>
-            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="max-w-5xl mx-auto inset-x-safe pt-20 sm:pt-24 grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-16">
+        <div class="space-y-3">
+          <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-balance text-highlighted">
+            The parts that usually go wrong
+          </h2>
+          <p class="text-pretty text-muted">
+            BizTrip was made after reporting trips from memory: missed expenses, mistyped amounts
+            and receipts nobody photographed.
+          </p>
+        </div>
+        <dl class="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          <div
+            v-for="detail in details"
+            :key="detail.title"
+            class="space-y-1.5"
+          >
+            <dt class="font-semibold text-highlighted">
+              {{ detail.title }}
+            </dt>
+            <dd class="text-pretty">
+              {{ detail.text }}
+            </dd>
           </div>
-        </UCard>
-      </ULink>
-    </div>
+        </dl>
+      </section>
+
+      <section class="max-w-5xl mx-auto inset-x-safe py-20 sm:py-24">
+        <div class="border-t border-default pt-12 space-y-6">
+          <div class="space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-balance text-highlighted">
+              Have a look around before your next trip
+            </h2>
+            <p class="max-w-[38rem] text-pretty">
+              Other users can't see your trips, and you can delete your account and everything in it at any time.
+              <ULink
+                to="/privacy"
+                class="underline text-highlighted"
+              >Read what BizTrip stores</ULink>.
+            </p>
+          </div>
+          <LandingActions :options="options" />
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-default">
+      <div class="max-w-5xl mx-auto inset-x-safe py-6 pb-safe flex flex-wrap items-center justify-between gap-4 text-sm text-muted">
+        <nav class="flex gap-5">
+          <ULink
+            to="/privacy"
+            class="underline"
+          >Privacy</ULink>
+          <ULink
+            to="https://github.com/arizmuajianisan/biztrip"
+            target="_blank"
+            class="underline"
+          >Source code</ULink>
+        </nav>
+        <UColorModeButton />
+      </div>
+    </footer>
   </div>
 </template>
+
+<style scoped>
+.hero {
+  background: linear-gradient(var(--color-green-900) calc(100% - 9rem), transparent 0);
+}
+</style>
