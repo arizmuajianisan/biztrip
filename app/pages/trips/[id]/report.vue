@@ -39,7 +39,7 @@ function print() {
 </script>
 
 <template>
-  <div class="w-full max-w-3xl mx-auto py-6 sm:py-8 px-4 pb-safe inset-x-safe self-start">
+  <div class="w-full max-w-3xl mx-auto py-6 sm:py-8 self-start">
     <div
       v-if="status === 'pending'"
       class="space-y-4"

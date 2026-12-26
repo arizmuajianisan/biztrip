@@ -37,7 +37,7 @@ const userMenu = computed(() => [[
       <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-2 sm:gap-6 inset-x-safe">
         <NuxtLink
           to="/"
-          class="shrink-0"
+          class="flex shrink-0"
           aria-label="BizTrip home"
         >
           <!-- The wordmark is the first thing to go when space is tight. -->
