@@ -325,7 +325,7 @@ Branch `chore/drop-category-enum` from the tip of pull request 1. Keep it separa
 
 ### Task 7: Release
 
-Ask the owner before **each** of steps 2 to 5. Merging may deploy automatically if Cloudflare is connected to the repository, so check that before merging pull request 1.
+Ask the owner before **each** of steps 2 to 4. Merging may deploy automatically if Cloudflare is connected to the repository, so check that before merging anything.
 
 This query must give the same result before and after. The version after 0008 uses `kind` in place of `category`, and joins expenses to `trip_budgets` on `category_id`:
 
@@ -339,10 +339,9 @@ FROM trips t ORDER BY t.id;
 ```
 
 - [ ] **Step 1: Rehearse** on a fresh Neon branch of production: query, 0008, query, 0009, query. Expected: three identical results.
-- [ ] **Step 2:** Create a Neon backup branch, then run `pnpm db:migrate` on production from pull request 1.
-- [ ] **Step 3:** Merge and deploy pull request 1.
+- [ ] **Step 2:** Create a Neon backup branch, then run `pnpm db:migrate` on production from pull request 1, so only 0008 is applied.
+- [ ] **Step 3:** Merge both pull requests and deploy. Pull request 2's code works before and after 0009. Pull request 1's code does not work after 0009, because it still names the old `category` columns.
 - [ ] **Step 4:** Straight after, run `pnpm db:migrate` on production from pull request 2, and compare the query results.
-- [ ] **Step 5:** Merge and deploy pull request 2.
-- [ ] **Step 6:** Open an existing trip, its report and the demo on the live site.
+- [ ] **Step 5:** Open an existing trip, its report and the demo on the live site.
 
 If step 3 goes wrong, fix forward. The old code cannot read trips with custom categories, and restoring the backup loses anything entered since.

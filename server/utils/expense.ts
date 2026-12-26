@@ -19,6 +19,8 @@ export const expenseCreateSchema = z.object({
 
 export const expenseUpdateSchema = z.object({
   categoryId: z.string().uuid().optional(),
+  /** Sent by pages opened before categories were customisable. */
+  category: z.undefined({ error: 'Reload the page and try again' }).optional(),
   amount: z.number().positive().max(1_000_000_000).optional(),
   currency: currency.optional(),
   spentAt: isoDate.optional(),

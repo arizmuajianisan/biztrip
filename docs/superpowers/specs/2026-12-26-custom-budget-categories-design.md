@@ -122,7 +122,8 @@ step 3 finishes; nothing is lost.
 1. An additive migration: new columns, backfill, old `category` columns nullable.
    No foreign key yet, because the old code still deletes and re-inserts budget
    rows and the key would make that fail.
-2. Deploy the new code.
+2. Deploy the new code, in a version that no longer mentions the old columns, so it
+   works both before and after step 3.
 3. A second migration: repeat the backfill for rows the old code wrote, re-link
    expenses whose `category_id` is empty or points to a missing row using their
    old `category`, then add the foreign key, make the new columns required, and
