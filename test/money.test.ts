@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decimalsFor, formatMoney, roundMoney, toHome } from '../shared/domain/money'
 import { currencyForCountry } from '../shared/domain/currencies'
-import { EXPENSE_CATEGORIES, REIMBURSABLE_CATEGORIES } from '../shared/domain/categories'
 
 describe('decimalsFor', () => {
   it('gives zero decimals to JPY and IDR', () => {
@@ -48,15 +47,6 @@ describe('toHome', () => {
 describe('formatMoney', () => {
   it('formats yen without decimals', () => {
     expect(formatMoney(1440, 'JPY')).toBe('¥1,440')
-  })
-})
-
-describe('categories', () => {
-  it('has eight categories, seven reimbursable', () => {
-    expect(EXPENSE_CATEGORIES).toHaveLength(8)
-    expect(REIMBURSABLE_CATEGORIES).toHaveLength(7)
-    expect(REIMBURSABLE_CATEGORIES).not.toContain('per_diem')
-    expect(EXPENSE_CATEGORIES).toContain('per_diem')
   })
 })
 

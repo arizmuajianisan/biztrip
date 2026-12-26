@@ -1,5 +1,6 @@
 import { toHome } from '../../../shared/domain/money'
 import { schema, useDb } from '../../utils/db'
+import { requireTripCategory } from '../../utils/budget'
 import { expenseCreateSchema, nextSortIndex, resolveRate } from '../../utils/expense'
 import { assertTripOpen, requireTrip } from '../../utils/guard'
 import { assertExpenseQuota } from '../../utils/quota'
@@ -11,13 +12,14 @@ export default defineEventHandler(async (event) => {
   assertTripOpen(trip)
 
   const db = useDb(event)
+  await requireTripCategory(db, trip.id, input.categoryId)
   await assertExpenseQuota(db, trip.id)
 
   const { rate, source } = await resolveRate(input.currency, trip.homeCurrency, input.spentAt, input.fxRate)
 
   const [expense] = await db.insert(schema.expenses).values({
     tripId: trip.id,
-    category: input.category,
+    categoryId: input.categoryId,
     amount: input.amount,
     currency: input.currency,
     fxRateToHome: rate,

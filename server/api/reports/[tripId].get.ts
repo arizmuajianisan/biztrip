@@ -1,6 +1,7 @@
 import { asc, count, eq } from 'drizzle-orm'
 import { roundMoney } from '../../../shared/domain/money'
 import { buildReport } from '../../../shared/domain/report'
+import { loadCategories } from '../../utils/budget'
 import { schema, useDb } from '../../utils/db'
 import { fetchRate } from '../../utils/fx'
 import { requireTrip } from '../../utils/guard'
@@ -11,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb(event)
 
   const [budgets, expenseRows, receiptCounts, receiptRows, owner] = await Promise.all([
-    db.select().from(schema.tripBudgets).where(eq(schema.tripBudgets.tripId, tripId)),
+    loadCategories(db, tripId),
     // Without an explicit order Postgres is free to return these however it
     // likes, and that order changes as rows get updated.
     db.select().from(schema.expenses)
@@ -40,10 +41,10 @@ export default defineEventHandler(async (event) => {
 
   const report = buildReport({
     homeCurrency: trip.homeCurrency,
-    budgets: budgets.map(b => ({ category: b.category, amount: b.amount })),
+    budgets,
     expenses: expenseRows.map(e => ({
       id: e.id,
-      category: e.category,
+      categoryId: e.categoryId,
       spentAt: e.spentAt,
       amount: e.amount,
       currency: e.currency,

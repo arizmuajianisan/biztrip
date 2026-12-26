@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CATEGORY_LABELS, isReimbursable } from '#shared/domain/categories'
 import { buildDemoTrip } from '#shared/domain/demo'
 import { formatMoney, toHome } from '#shared/domain/money'
 import { computeSummary } from '#shared/domain/summary'
@@ -18,7 +17,10 @@ const summary = computeSummary({
   advanceHome: trip.advance
 })
 
-const reimbursable = lines.filter(e => isReimbursable(e.category))
+const categories = new Map(trip.budgets.map(b => [b.id, b]))
+const reimbursable = lines
+  .map(e => ({ ...e, category: categories.get(e.categoryId)! }))
+  .filter(e => e.category.kind === 'reimbursable')
 const money = (value: number) => formatMoney(value, trip.homeCurrency)
 </script>
 
@@ -43,7 +45,7 @@ const money = (value: number) => formatMoney(value, trip.homeCurrency)
         >
           <dt class="min-w-0">
             <span class="block text-slate-900">{{ line.note }}</span>
-            <span class="block text-sm">{{ CATEGORY_LABELS[line.category] }}</span>
+            <span class="block text-sm">{{ line.category.name }}</span>
           </dt>
           <dd class="text-right shrink-0">
             <span class="figure block text-slate-900">{{ money(line.amountHome) }}</span>

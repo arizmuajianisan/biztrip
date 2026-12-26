@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ExpenseCategory } from '#shared/domain/categories'
 import { countryName } from '#shared/domain/currencies'
 import { can } from '#shared/domain/rbac'
 
@@ -12,7 +11,7 @@ useSeoMeta({ title: () => trip.value?.name ?? 'Trip' })
 
 interface EditableExpense {
   id: string
-  category: ExpenseCategory
+  categoryId: string
   amount: number
   currency: string
   spentAt: string
@@ -260,6 +259,7 @@ function dateRange(start: string, end: string) {
       </template>
       <ExpenseList
         :expenses="expenses"
+        :categories="summary.perCategory"
         :home-currency="trip.homeCurrency"
         :readonly="readonly"
         @edit="editExpense"
@@ -296,6 +296,7 @@ function dateRange(start: string, end: string) {
       :trip-id="trip.id"
       :home-currency="trip.homeCurrency"
       :currencies="currencies"
+      :categories="summary.perCategory"
       :default-currency="trip.defaultCurrency"
       :start-date="trip.startDate"
       :end-date="trip.endDate"

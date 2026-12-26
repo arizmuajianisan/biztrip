@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { EXPENSE_CATEGORIES } from '../shared/domain/categories'
 import { buildDemoTrip } from '../shared/domain/demo'
 import { toHome } from '../shared/domain/money'
 import { computeSummary } from '../shared/domain/summary'
@@ -15,8 +14,16 @@ describe('buildDemoTrip', () => {
     }
   })
 
-  it('budgets every category once', () => {
-    expect(demo.budgets.map(b => b.category).sort()).toEqual([...EXPENSE_CATEGORIES].sort())
+  it('shows a category of its own instead of "Other"', () => {
+    const names = demo.budgets.map(b => b.name)
+    expect(names).toContain('Phone & Data')
+    expect(names).not.toContain('Other')
+  })
+
+  it('files every expense under one of its budgets', () => {
+    const ids = demo.budgets.map(b => b.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const e of demo.expenses) expect(ids).toContain(e.categoryId)
   })
 
   it('shows an overspent category and money to return', () => {
@@ -24,12 +31,12 @@ describe('buildDemoTrip', () => {
       homeCurrency: demo.homeCurrency,
       budgets: demo.budgets,
       expenses: demo.expenses.map(e => ({
-        category: e.category,
+        categoryId: e.categoryId,
         amountHome: toHome(e.amount, e.rate, demo.homeCurrency)
       })),
       advanceHome: demo.advance
     })
-    expect(summary.perCategory.filter(c => c.overBy > 0).map(c => c.category)).toEqual(['taxi_bus'])
+    expect(summary.perCategory.filter(c => c.overBy > 0).map(c => c.id)).toEqual(['taxi_bus'])
     expect(summary.returnToCompany).toBe(152.05)
   })
 })

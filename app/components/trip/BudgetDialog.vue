@@ -1,28 +1,34 @@
 <script setup lang="ts">
-import { EXPENSE_CATEGORIES } from '#shared/domain/categories'
+import { categoryNamesProblem } from '#shared/domain/categories'
 import { formatMoney } from '#shared/domain/money'
-import type { BudgetInput } from '#shared/domain/summary'
+import type { CategorySummary } from '#shared/domain/summary'
+import type { BudgetDraft } from '~/utils/budgetDraft'
 
 const props = defineProps<{
   tripId: string
   homeCurrency: string
   /** Current allowances, plus the actuals already spent against each. */
-  perCategory: { category: BudgetInput['category'], allowance: number, actual: number }[]
+  perCategory: CategorySummary[]
 }>()
 
 const emit = defineEmits<{ saved: [] }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const budgets = ref<BudgetInput[]>([])
+const budget = ref<BudgetDraft>({ categories: [], perDiem: 0 })
 const error = ref<string | null>(null)
 const saving = ref(false)
 
 function reset() {
-  budgets.value = EXPENSE_CATEGORIES.map(category => ({
-    category,
-    amount: props.perCategory.find(r => r.category === category)?.allowance ?? 0
-  }))
+  budget.value = {
+    categories: props.perCategory.filter(r => r.kind === 'reimbursable').map(r => ({
+      ...draftCategory(r.name),
+      id: r.id,
+      amount: r.allowance,
+      inUse: r.expenseCount > 0
+    })),
+    perDiem: props.perCategory.find(r => r.kind === 'per_diem')?.allowance ?? 0
+  }
 }
 
 watch(open, (isOpen) => {
@@ -36,19 +42,21 @@ watch(open, (isOpen) => {
  * the category over budget, so it is called out rather than silently applied.
  */
 const nowOverspent = computed(() => props.perCategory
-  .map(row => ({
-    ...row,
-    next: budgets.value.find(b => b.category === row.category)?.amount ?? 0
-  }))
+  .map((row) => {
+    if (row.kind === 'per_diem') return { ...row, next: budget.value.perDiem }
+    const draft = budget.value.categories.find(c => c.id === row.id)
+    return { ...row, name: draft?.name.trim() || row.name, next: draft?.amount ?? 0 }
+  })
   .filter(row => row.actual > row.next && row.actual <= row.allowance))
 
 async function save() {
-  error.value = null
+  error.value = categoryNamesProblem(budget.value.categories.map(c => c.name))
+  if (error.value) return
   saving.value = true
   try {
     await $fetch(`/api/trips/${props.tripId}`, {
       method: 'PATCH',
-      body: { budgets: budgets.value }
+      body: { budgets: budgetsBody(budget.value) }
     })
     open.value = false
     emit('saved')
@@ -65,7 +73,7 @@ async function save() {
   <UModal
     v-model:open="open"
     title="Edit budgets"
-    :description="`What was allocated per category, in ${homeCurrency}.`"
+    :description="`Your categories and what was allocated to each, in ${homeCurrency}.`"
     :ui="{ content: 'max-w-lg', body: 'max-h-[70vh] overflow-y-auto' }"
   >
     <template #body>
@@ -79,17 +87,17 @@ async function save() {
         />
 
         <TripBudgetForm
-          v-model="budgets"
+          v-model="budget"
           :home-currency="homeCurrency"
         />
 
         <UAlert
           v-for="row in nowOverspent"
-          :key="row.category"
+          :key="row.id"
           color="warning"
           variant="subtle"
           icon="i-lucide-triangle-alert"
-          :description="`This puts that category over budget — ${formatMoney(row.actual, homeCurrency)} is already spent against it.`"
+          :description="`This puts ${row.name} over budget — ${formatMoney(row.actual, homeCurrency)} is already spent against it.`"
         />
       </div>
     </template>

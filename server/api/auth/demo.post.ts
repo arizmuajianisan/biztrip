@@ -51,12 +51,16 @@ export default defineEventHandler(async (event) => {
     }).returning({ id: schema.trips.id })
     const tripId = trip!.id
 
+    // The sample's readable ids become real ones. Budgets go first: expenses point at them.
+    const categoryIds = new Map(demo.budgets.map(b => [b.id, crypto.randomUUID()]))
+    await db.insert(schema.tripBudgets).values(demo.budgets.map((b, position) =>
+      ({ ...b, tripId, id: categoryIds.get(b.id), position })))
     await Promise.all([
-      db.insert(schema.tripBudgets).values(demo.budgets.map(b => ({ tripId, ...b }))),
       db.insert(schema.tripCurrencies).values(demo.currencies.map(currency => ({ tripId, currency }))),
-      db.insert(schema.expenses).values(demo.expenses.map(({ rate, ...expense }) => ({
+      db.insert(schema.expenses).values(demo.expenses.map(({ rate, categoryId, ...expense }) => ({
         tripId,
         ...expense,
+        categoryId: categoryIds.get(categoryId)!,
         fxRateToHome: rate,
         amountHome: toHome(expense.amount, rate, demo.homeCurrency)
       })))

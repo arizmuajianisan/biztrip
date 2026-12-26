@@ -1,18 +1,19 @@
-import { EXPENSE_CATEGORIES, PER_DIEM, isReimbursable, type ExpenseCategory } from './categories'
+import { PER_DIEM_NAME, type Category } from './categories'
 import { roundMoney } from './money'
 
-export interface BudgetInput { category: ExpenseCategory, amount: number }
-export interface ExpenseInput { category: ExpenseCategory, amountHome: number }
+export interface CategoryBudget extends Category { amount: number }
+export interface ExpenseInput { categoryId: string, amountHome: number }
 
-export interface CategorySummary {
-  category: ExpenseCategory
+export interface CategorySummary extends Category {
   allowance: number
   actual: number
   remaining: number
   overBy: number
+  expenseCount: number
 }
 
 export interface TripSummary {
+  /** Reimbursable categories in the trip's order, then Per Diem. */
   perCategory: CategorySummary[]
   reimbursableAllowance: number
   reimbursableActual: number
@@ -44,7 +45,7 @@ export interface TripSummary {
  */
 export function computeSummary(input: {
   homeCurrency: string
-  budgets: BudgetInput[]
+  budgets: CategoryBudget[]
   expenses: ExpenseInput[]
   /** The main cash advance, in the home currency. */
   advanceHome: number
@@ -53,25 +54,30 @@ export function computeSummary(input: {
 }): TripSummary {
   const round = (value: number) => roundMoney(value, input.homeCurrency)
 
-  const allowanceOf = (category: ExpenseCategory) =>
-    round(input.budgets.filter(b => b.category === category).reduce((sum, b) => sum + b.amount, 0))
-
-  const actualOf = (category: ExpenseCategory) =>
-    round(input.expenses.filter(e => e.category === category).reduce((sum, e) => sum + e.amountHome, 0))
-
-  const perCategory: CategorySummary[] = EXPENSE_CATEGORIES.map((category) => {
-    const allowance = allowanceOf(category)
-    const actual = actualOf(category)
+  const summarize = ({ id, kind, name, amount }: CategoryBudget): CategorySummary => {
+    const spent = input.expenses.filter(e => e.categoryId === id)
+    const allowance = round(amount)
+    const actual = round(spent.reduce((sum, e) => sum + e.amountHome, 0))
     const remaining = round(allowance - actual)
-    return { category, allowance, actual, remaining, overBy: remaining < 0 ? -remaining : 0 }
-  })
+    return {
+      id,
+      kind,
+      name,
+      allowance,
+      actual,
+      remaining,
+      overBy: remaining < 0 ? -remaining : 0,
+      expenseCount: spent.length
+    }
+  }
 
-  const reimbursable = perCategory.filter(r => isReimbursable(r.category))
+  const reimbursable = input.budgets.filter(b => b.kind === 'reimbursable').map(summarize)
+  const perDiem = summarize(input.budgets.find(b => b.kind === 'per_diem')
+    ?? { id: '', kind: 'per_diem', name: PER_DIEM_NAME, amount: 0 })
+
   const reimbursableAllowance = round(reimbursable.reduce((s, r) => s + r.allowance, 0))
   const reimbursableActual = round(reimbursable.reduce((s, r) => s + r.actual, 0))
   const budgetRemaining = round(reimbursableAllowance - reimbursableActual)
-
-  const perDiem = perCategory.find(r => r.category === PER_DIEM)!
 
   const advanceBase = round(input.advanceHome)
   const advanceAdditional = round(input.additionalAdvanceHome ?? 0)
@@ -88,7 +94,7 @@ export function computeSummary(input: {
   const returnToCompany = round(advanceHome - reimbursableActual - perDiemKept)
 
   return {
-    perCategory,
+    perCategory: [...reimbursable, perDiem],
     reimbursableAllowance,
     reimbursableActual,
     budgetRemaining,

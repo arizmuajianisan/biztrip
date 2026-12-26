@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { EXPENSE_CATEGORIES } from '../../../shared/domain/categories'
+import { PER_DIEM_NAME } from '../../../shared/domain/categories'
 import { schema, useDb } from '../../utils/db'
 import { requireRole } from '../../utils/guard'
 import { assertTripQuota } from '../../utils/quota'
@@ -47,12 +47,12 @@ export default defineEventHandler(async (event) => {
   // neon-http has no interactive transactions: roll the trip back by hand so a
   // failure never leaves a trip without its budget rows.
   try {
-    const budgetFor = (category: typeof EXPENSE_CATEGORIES[number]) =>
-      input.budgets.find(b => b.category === category)?.amount ?? 0
-
-    await db.insert(schema.tripBudgets).values(
-      EXPENSE_CATEGORIES.map(category => ({ tripId: trip!.id, category, amount: budgetFor(category) }))
-    )
+    const { categories, perDiem } = input.budgets
+    await db.insert(schema.tripBudgets).values([
+      ...categories.map(({ name, amount }, position) =>
+        ({ tripId: trip!.id, kind: 'reimbursable' as const, name, amount, position })),
+      { tripId: trip!.id, kind: 'per_diem' as const, name: PER_DIEM_NAME, amount: perDiem, position: categories.length }
+    ])
     await db.insert(schema.tripCurrencies).values(
       normalizeCurrencies(input.currencies, input.homeCurrency, input.defaultCurrency, input.settlementCurrency)
         .map(currency => ({ tripId: trip!.id, currency }))

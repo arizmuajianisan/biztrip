@@ -1,5 +1,4 @@
-import { PER_DIEM, REIMBURSABLE_CATEGORIES, type ExpenseCategory } from './categories'
-import { computeSummary, type BudgetInput, type CategorySummary, type TripSummary } from './summary'
+import { computeSummary, type CategoryBudget, type CategorySummary, type TripSummary } from './summary'
 
 export interface ReportExpense {
   id: string
@@ -33,15 +32,15 @@ export interface Report {
  */
 export function buildReport(input: {
   homeCurrency: string
-  budgets: BudgetInput[]
-  expenses: (ReportExpense & { category: ExpenseCategory })[]
+  budgets: CategoryBudget[]
+  expenses: (ReportExpense & { categoryId: string })[]
   advanceHome: number
   additionalAdvanceHome?: number
 }): Report {
   const summary = computeSummary({
     homeCurrency: input.homeCurrency,
     budgets: input.budgets,
-    expenses: input.expenses.map(e => ({ category: e.category, amountHome: e.amountHome })),
+    expenses: input.expenses.map(e => ({ categoryId: e.categoryId, amountHome: e.amountHome })),
     advanceHome: input.advanceHome,
     additionalAdvanceHome: input.additionalAdvanceHome
   })
@@ -61,20 +60,17 @@ export function buildReport(input: {
     || a.createdAt.localeCompare(b.createdAt)
     || a.id.localeCompare(b.id)
 
-  const itemsFor = (category: ExpenseCategory): ReportExpense[] =>
-    input.expenses
-      .filter(e => e.category === category)
-      .map(({ category: _category, ...expense }) => expense)
+  const withItems = (row: CategorySummary): ReportCategory => ({
+    ...row,
+    expenses: input.expenses
+      .filter(e => e.categoryId === row.id)
+      .map(({ categoryId: _categoryId, ...expense }) => expense)
       .sort(byWhenItHappened)
-
-  const rowFor = (category: ExpenseCategory): ReportCategory => ({
-    ...summary.perCategory.find(r => r.category === category)!,
-    expenses: itemsFor(category)
   })
 
   return {
     summary,
-    reimbursable: REIMBURSABLE_CATEGORIES.map(rowFor),
-    perDiem: rowFor(PER_DIEM)
+    reimbursable: summary.perCategory.filter(r => r.kind === 'reimbursable').map(withItems),
+    perDiem: withItems(summary.perCategory.find(r => r.kind === 'per_diem')!)
   }
 }
