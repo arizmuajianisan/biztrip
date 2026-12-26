@@ -1,22 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { computeSummary } from '../shared/domain/summary'
-import { EXPENSE_CATEGORIES } from '../shared/domain/categories'
+import { computeSummary, type CategoryBudget } from '../shared/domain/summary'
+
+/** A budget row whose id is a readable stand-in for the database's uuid. */
+const budget = (id: string, amount: number, name = id): CategoryBudget =>
+  ({ id, kind: id === 'per_diem' ? 'per_diem' : 'reimbursable', name, amount })
 
 const budgets = [
-  { category: 'air_ticket' as const, amount: 120000 },
-  { category: 'taxi_bus' as const, amount: 20000 },
-  { category: 'hotel' as const, amount: 90000 },
-  { category: 'train' as const, amount: 10000 },
-  { category: 'travel_procedure' as const, amount: 15000 },
-  { category: 'travel_insurance' as const, amount: 5000 },
-  { category: 'other' as const, amount: 10000 },
-  { category: 'per_diem' as const, amount: 60000 }
+  budget('air_ticket', 120000),
+  budget('taxi_bus', 20000),
+  budget('hotel', 90000),
+  budget('train', 10000),
+  budget('travel_procedure', 15000),
+  budget('travel_insurance', 5000),
+  budget('other', 10000),
+  budget('per_diem', 60000)
 ]
 
 describe('computeSummary', () => {
-  it('returns a row for every category in canonical order', () => {
-    const s = computeSummary({ homeCurrency: 'JPY', budgets, expenses: [], advanceHome: 0 })
-    expect(s.perCategory.map(r => r.category)).toEqual([...EXPENSE_CATEGORIES])
+  it('keeps the order given, with per diem last', () => {
+    const s = computeSummary({
+      homeCurrency: 'JPY',
+      budgets: [budget('per_diem', 1, 'Per Diem'), budget('m', 2, 'Meals'), budget('h', 3, 'Hotel Bill')],
+      expenses: [],
+      advanceHome: 0
+    })
+    expect(s.perCategory.map(r => r.name)).toEqual(['Meals', 'Hotel Bill', 'Per Diem'])
+  })
+
+  it('counts the expenses in each category', () => {
+    const s = computeSummary({
+      homeCurrency: 'JPY',
+      budgets,
+      expenses: [{ categoryId: 'hotel', amountHome: 1 }, { categoryId: 'hotel', amountHome: 0 }],
+      advanceHome: 0
+    })
+    expect(s.perCategory.find(r => r.id === 'hotel')!.expenseCount).toBe(2)
+    expect(s.perCategory.find(r => r.id === 'train')!.expenseCount).toBe(0)
+  })
+
+  it('decides what is reimbursable by kind, not by name', () => {
+    const s = computeSummary({
+      homeCurrency: 'JPY',
+      budgets: [budget('p', 500, 'Pocket money'), budget('per_diem', 0)],
+      expenses: [{ categoryId: 'p', amountHome: 300 }],
+      advanceHome: 1000
+    })
+    expect(s.returnToCompany).toBe(700)
   })
 
   it('treats missing budget rows as zero allowance', () => {
@@ -36,8 +65,8 @@ describe('computeSummary', () => {
       homeCurrency: 'JPY',
       budgets,
       expenses: [
-        { category: 'hotel', amountHome: 80000 },
-        { category: 'per_diem', amountHome: 50000 }
+        { categoryId: 'hotel', amountHome: 80000 },
+        { categoryId: 'per_diem', amountHome: 50000 }
       ],
       advanceHome: 0
     })
@@ -52,8 +81,8 @@ describe('computeSummary', () => {
       homeCurrency: 'JPY',
       budgets,
       expenses: [
-        { category: 'hotel', amountHome: 80000 },
-        { category: 'per_diem', amountHome: 60000 }
+        { categoryId: 'hotel', amountHome: 80000 },
+        { categoryId: 'per_diem', amountHome: 60000 }
       ],
       advanceHome: 200000
     })
@@ -66,7 +95,7 @@ describe('computeSummary', () => {
     const s = computeSummary({
       homeCurrency: 'JPY',
       budgets,
-      expenses: [{ category: 'air_ticket', amountHome: 250000 }],
+      expenses: [{ categoryId: 'air_ticket', amountHome: 250000 }],
       advanceHome: 200000
     })
     // 200000 − 250000 − 60000 per diem entitlement
@@ -78,7 +107,7 @@ describe('computeSummary', () => {
     const s = computeSummary({
       homeCurrency: 'JPY',
       budgets,
-      expenses: [{ category: 'air_ticket', amountHome: 300000 }],
+      expenses: [{ categoryId: 'air_ticket', amountHome: 300000 }],
       advanceHome: 0
     })
     expect(s.isOverBudget).toBe(true)
@@ -89,7 +118,7 @@ describe('computeSummary', () => {
     const s = computeSummary({
       homeCurrency: 'JPY',
       budgets,
-      expenses: [{ category: 'air_ticket', amountHome: 270000 }],
+      expenses: [{ categoryId: 'air_ticket', amountHome: 270000 }],
       advanceHome: 0
     })
     expect(s.isOverBudget).toBe(false)
@@ -100,10 +129,10 @@ describe('computeSummary', () => {
     const s = computeSummary({
       homeCurrency: 'JPY',
       budgets,
-      expenses: [{ category: 'taxi_bus', amountHome: 25000 }],
+      expenses: [{ categoryId: 'taxi_bus', amountHome: 25000 }],
       advanceHome: 0
     })
-    const taxi = s.perCategory.find(r => r.category === 'taxi_bus')!
+    const taxi = s.perCategory.find(r => r.id === 'taxi_bus')!
     expect(taxi.actual).toBe(25000)
     expect(taxi.remaining).toBe(-5000)
     expect(taxi.overBy).toBe(5000)
@@ -113,7 +142,7 @@ describe('computeSummary', () => {
     const s = computeSummary({
       homeCurrency: 'JPY',
       budgets,
-      expenses: [{ category: 'per_diem', amountHome: 70000 }],
+      expenses: [{ categoryId: 'per_diem', amountHome: 70000 }],
       advanceHome: 0
     })
     expect(s.perDiemRemaining).toBe(-10000)
@@ -128,14 +157,14 @@ describe('computeSummary', () => {
   describe('per diem is funded out of the advance', () => {
     const realTrip = {
       budgets: [
-        { category: 'hotel' as const, amount: 50000 },
-        { category: 'train' as const, amount: 10000 },
-        { category: 'per_diem' as const, amount: 30000 }
+        budget('hotel', 50000),
+        budget('train', 10000),
+        budget('per_diem', 30000)
       ],
       expenses: [
-        { category: 'hotel' as const, amountHome: 42285 },
-        { category: 'train' as const, amountHome: 6570 },
-        { category: 'per_diem' as const, amountHome: 16402 }
+        { categoryId: 'hotel', amountHome: 42285 },
+        { categoryId: 'train', amountHome: 6570 },
+        { categoryId: 'per_diem', amountHome: 16402 }
       ],
       advanceHome: 90000,
       additionalAdvanceHome: 5000
@@ -167,7 +196,7 @@ describe('computeSummary', () => {
     })
 
     it('keeps the whole per diem entitlement even when none of it was spent', () => {
-      const s = computeSummary({ homeCurrency: 'JPY', ...realTrip, expenses: [{ category: 'hotel', amountHome: 42285 }] })
+      const s = computeSummary({ homeCurrency: 'JPY', ...realTrip, expenses: [{ categoryId: 'hotel', amountHome: 42285 }] })
       expect(s.perDiemActual).toBe(0)
       expect(s.perDiemKept).toBe(30000)
       expect(s.returnToCompany).toBe(95000 - 42285 - 30000)
@@ -184,10 +213,10 @@ describe('computeSummary', () => {
   it('rounds to whole yen', () => {
     const s = computeSummary({
       homeCurrency: 'JPY',
-      budgets: [{ category: 'other', amount: 1000 }],
+      budgets: [budget('other', 1000)],
       expenses: [
-        { category: 'other', amountHome: 333.33 },
-        { category: 'other', amountHome: 333.33 }
+        { categoryId: 'other', amountHome: 333.33 },
+        { categoryId: 'other', amountHome: 333.33 }
       ],
       advanceHome: 0
     })
@@ -199,8 +228,8 @@ describe('computeSummary in a currency with cents', () => {
   it('keeps the cents instead of rounding to whole units', () => {
     const s = computeSummary({
       homeCurrency: 'USD',
-      budgets: [{ category: 'hotel', amount: 100.5 }, { category: 'per_diem', amount: 20.25 }],
-      expenses: [{ category: 'hotel', amountHome: 40.1 }, { category: 'hotel', amountHome: 40.2 }],
+      budgets: [budget('hotel', 100.5), budget('per_diem', 20.25)],
+      expenses: [{ categoryId: 'hotel', amountHome: 40.1 }, { categoryId: 'hotel', amountHome: 40.2 }],
       advanceHome: 150.75
     })
     expect(s.reimbursableActual).toBe(80.3)
