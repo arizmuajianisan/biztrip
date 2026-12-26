@@ -30,22 +30,7 @@ const GOOGLE_ERRORS: Record<GoogleRefusal | 'google_cancelled' | 'google_failed'
 }
 const error = ref<string | null>(GOOGLE_ERRORS[route.query.error as keyof typeof GOOGLE_ERRORS] ?? null)
 
-const startingDemo = ref(false)
-
-async function startDemo() {
-  error.value = null
-  startingDemo.value = true
-  try {
-    const { tripId } = await $fetch('/api/auth/demo', { method: 'POST' })
-    await refreshSession()
-    await navigateTo(`/trips/${tripId}`)
-  } catch (e) {
-    error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage
-      ?? 'Could not start the demo. Try again.'
-  } finally {
-    startingDemo.value = false
-  }
-}
+const { starting: startingDemo, error: demoError, start: startDemo } = useDemo()
 
 const { data: options } = await useFetch('/api/auth/options')
 const { fetch: refreshSession } = useUserSession()
@@ -70,7 +55,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   <UCard class="w-full max-w-sm">
     <template #header>
       <h1>
-        <AppLogo />
+        <NuxtLink
+          to="/"
+          aria-label="BizTrip home"
+          class="inline-flex"
+        >
+          <AppLogo />
+        </NuxtLink>
       </h1>
       <p class="text-sm text-muted mt-2">
         Sign in to track your business trip expenses.
@@ -78,11 +69,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     </template>
 
     <UAlert
-      v-if="error"
+      v-if="error || demoError"
       color="error"
       variant="subtle"
       icon="i-lucide-triangle-alert"
-      :description="error"
+      :description="(error || demoError)!"
       class="mb-4"
     />
 

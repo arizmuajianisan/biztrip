@@ -125,7 +125,8 @@ someone starts one. Receipt uploads are off in demos.
 The live site is open to everyone. To run BizTrip for one company, deploy it
 separately with its own Worker name, database, bucket and secrets, and set
 `NUXT_OPEN_SIGNUP` to `"false"` in `wrangler.jsonc`. Only accounts an admin creates
-can then sign in, with a password or Google, and the demo is off.
+can then sign in, with a password or Google. The demo is off, and the landing page
+only offers "Sign in" and stays out of search engines.
 
 ## Commands
 

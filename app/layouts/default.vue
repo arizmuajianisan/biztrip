@@ -36,7 +36,7 @@ const userMenu = computed(() => [[
     <header class="no-print border-b border-default bg-default/85 backdrop-blur-md sticky top-0 z-20">
       <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-2 sm:gap-6 inset-x-safe">
         <NuxtLink
-          to="/"
+          to="/trips"
           class="flex shrink-0"
           aria-label="BizTrip home"
         >
@@ -47,7 +47,7 @@ const userMenu = computed(() => [[
         <nav class="flex items-center gap-0.5 text-sm min-w-0">
           <UButton
             v-if="canSeeTrips"
-            to="/"
+            to="/trips"
             label="Trips"
             icon="i-lucide-luggage"
             color="neutral"

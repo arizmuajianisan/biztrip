@@ -145,7 +145,7 @@ async function submit() {
   <div class="space-y-6">
     <div>
       <UButton
-        to="/"
+        to="/trips"
         label="Trips"
         icon="i-lucide-arrow-left"
         color="neutral"
@@ -369,7 +369,7 @@ async function submit() {
 
     <div class="flex justify-end gap-2">
       <UButton
-        to="/"
+        to="/trips"
         label="Cancel"
         color="neutral"
         variant="ghost"

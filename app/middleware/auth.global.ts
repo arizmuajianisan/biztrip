@@ -5,8 +5,9 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (to.path === '/privacy') return
 
-  if (to.path === '/login') {
-    return loggedIn.value ? navigateTo('/') : undefined
+  // The landing page and sign-in are for visitors; everyone else starts at their trips.
+  if (to.path === '/' || to.path === '/login') {
+    return loggedIn.value ? navigateTo('/trips') : undefined
   }
 
   if (!loggedIn.value) {
@@ -18,6 +19,6 @@ export default defineNuxtRouteMiddleware((to) => {
   // Admin and superadmin both reach trip data now, so every signed-in role
   // lands on the trip list; only /admin is gated.
   if (to.path.startsWith('/admin') && !can(role, 'manage_users')) {
-    return navigateTo('/')
+    return navigateTo('/trips')
   }
 })
