@@ -64,6 +64,7 @@ const grandTotal = computed(() => roundMoney(reimbursableTotal.value + perDiemTo
         :aria-label="`Budget for ${row.name || 'this category'}`"
         class="order-1 ml-6 w-full sm:order-none sm:ml-0 sm:w-44 sm:shrink-0"
         @update:model-value="row.amount = $event ?? 0"
+        @mousedown="selectOnClick"
       />
       <UButton
         icon="i-lucide-trash-2"
@@ -121,6 +122,7 @@ const grandTotal = computed(() => roundMoney(reimbursableTotal.value + perDiemTo
         aria-label="Budget for Per Diem"
         class="w-32 sm:w-44 sm:mr-10 shrink-0"
         @update:model-value="model.perDiem = $event ?? 0"
+        @mousedown="selectOnClick"
       />
     </div>
 

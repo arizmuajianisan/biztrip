@@ -135,6 +135,7 @@ async function save() {
               :step-snapping="false"
               :disabled="locked"
               class="w-full"
+              @mousedown="selectOnClick"
             />
           </UFormField>
 
@@ -148,6 +149,7 @@ async function save() {
               :step-snapping="false"
               :disabled="locked"
               class="w-full"
+              @mousedown="selectOnClick"
             />
           </UFormField>
         </div>
